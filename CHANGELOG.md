@@ -4,6 +4,10 @@ All notable changes to AgentFare are written here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Dependabot no longer proposes updates to `constraints-min.txt`. The file pins the oldest supported versions, so a newer version there is a higher floor, which is decided by hand together with `pyproject.toml`.
+
 ### Fixed
 
 - The test suite passes again with the dependencies pip resolves today (typer 0.29.3 and rich 15.0.0 on 2026-12-07). One test depended on where typer wraps the description of an option in `--help`, which moved when typer 0.29.0 added a type column. Another depended on click's sentence for an option that does not exist, which click 8.4.0 reworded and which typer 0.24 and 0.25 show as click writes it. AgentFare itself is unchanged, and so are the dependency floors.
