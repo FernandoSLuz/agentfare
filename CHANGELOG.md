@@ -4,6 +4,10 @@ All notable changes to AgentFare are written here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The test suite passes again with the dependencies pip resolves today (typer 0.29.3 and rich 15.0.0 on 2026-12-07). One test depended on where typer wraps the description of an option in `--help`, which moved when typer 0.29.0 added a type column. Another depended on click's sentence for an option that does not exist, which click 8.4.0 reworded and which typer 0.24 and 0.25 show as click writes it. AgentFare itself is unchanged, and so are the dependency floors.
+
 ## [0.1.0] - 2026-09-30
 
 The first public release. It is alpha: the commands, the `--json` keys and the database schema are tested and in use, and rough edges are likely. The README lists the known limitations under [Limitations](README.md#limitations): the savings are estimates, some calls an agent never logs are not counted, and AgentFare has been used on Linux only.
