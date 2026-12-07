@@ -1,9 +1,9 @@
 # Continuous integration: install the package the way a user does, check the entry point, run the whole test suite.
 #
 # Actions are pinned to the full commit SHA of a release, with the release in a comment (a tag can be moved, a SHA cannot).
-# Looked up on 2026-09-30 with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (both tags are plain commits, not annotated):
-#   actions/checkout      v7.0.1 -> 3d3c42e5aac5ba805825da76410c181273ba90b1
-#   actions/setup-python  v7.0.0 -> 5fda3b95a4ea91299a34e894583c3862153e4b97
+# Looked up with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (both tags are plain commits, not annotated):
+#   actions/checkout      v7.0.1 -> 3d3c42e5aac5ba805825da76410c181273ba90b1  (2026-09-30)
+#   actions/setup-python  v7.1.0 -> 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  (2026-12-07, after Dependabot moved it from v7.0.0)
 # To update one, look the new tag up the same way and change the SHA and the comment together.
 # Python 3.11 is the floor (pyproject.toml requires-python); 3.14 is what the author develops on.
 name: CI
