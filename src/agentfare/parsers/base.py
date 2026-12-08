@@ -40,6 +40,9 @@ except ImportError:  # Python 3.11 to 3.13
 
 ZSTD_SUFFIX = ".zst"
 ZSTD_PYTHON = "3.14"  # the first Python whose standard library reads zstd
+LINE_LIMIT = 128 * 1024 * 1024  # the most of one line that memory holds, in bytes (see ``read_lines``)
+_KEPT = 4096  # what is kept of a longer line: its start, which says when the record was written and of what kind it is
+_PIECE = 1024 * 1024  # the rest of such a line is read past in pieces of this size
 
 
 class LogParser(Protocol):
@@ -98,12 +101,27 @@ def this_python() -> str:
 
 def open_log(path: Path) -> BinaryIO:
     """``path`` opened to be read in binary, line by line: as it is, or through zstd when it is compressed. A compressed log is
-    decompressed as a stream, so memory holds one line of it at a time, as for a plain log."""
+    decompressed as a stream, so memory holds one line of it at a time, as for a plain log (``read_lines`` bounds that line)."""
     if not is_compressed(path):
         return path.open("rb")
     if _zstd is None:
         raise RuntimeError(f"a compressed log needs Python {ZSTD_PYTHON} or newer (this is Python {this_python()})")
     return _zstd.open(path, "rb")
+
+
+def read_lines(fh: BinaryIO, limit: int | None = None) -> Iterator[bytes]:
+    """The lines of an open log, in order, each one whole unless it is longer than ``limit`` bytes (``LINE_LIMIT`` when not
+    given; the newline is not counted). A longer line comes cut to its first bytes, and the rest of it is read past a piece at
+    a time. So memory never holds more than ``limit`` bytes of a line, whatever the file holds: a compressed log of a few
+    kilobytes can decompress into one line of gigabytes. A cut line is not JSON any more: a parser gets from it what the
+    start of a record says and nothing else."""
+    limit = LINE_LIMIT if limit is None else limit
+    while line := fh.readline(limit + 1):
+        if len(line) > limit and not line.endswith(b"\n"):
+            line = line[:_KEPT]
+            while (rest := fh.readline(_PIECE)) and not rest.endswith(b"\n"):
+                pass
+        yield line
 
 
 def project_name(path_like: str | None, fallback: str = "unknown") -> str:

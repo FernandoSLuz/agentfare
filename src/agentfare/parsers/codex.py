@@ -65,6 +65,11 @@ records exist, not in this envelope. Rules, each checked against about 2,250 rea
   shows no duration.
 * **Project** is the repository name of ``git.repository_url`` when the thread has one, else the basename of
   ``cwd``.
+* **Long lines.** A tool output is one line, and memory holds at most ``LINE_LIMIT`` bytes of a line
+  (``base.read_lines``). A longer line comes cut to its first bytes, which still give its time and kind: it is
+  an event of the session and nothing else is read from it, so the failure of a call with an output that long
+  is not counted unless another record reports it. The longest line seen is a tool output of 75 MiB, and the
+  longest record the token counts depend on is 51 KiB.
 """
 
 from __future__ import annotations
@@ -80,7 +85,7 @@ from typing import Any
 
 from ..config import fmt_iso, parse_iso
 from ..models import SessionRecord, Usage, slot_of
-from .base import ZSTD_SUFFIX, active_seconds, open_log, plain_path, project_name, stat_signature
+from .base import ZSTD_SUFFIX, active_seconds, open_log, plain_path, project_name, read_lines, stat_signature
 
 _UNKNOWN_MODEL = "unknown"
 _COUNT_KEYS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")
@@ -120,7 +125,7 @@ class _Parser:
     def parse(self, path: Path, *, idle_gap_seconds: int = 1800) -> list[SessionRecord]:
         session = _Session()
         with open_log(path) as fh:
-            for line in fh:
+            for line in read_lines(fh):
                 session.feed(line)
         record = session.finish(path, idle_gap_seconds)
         return [record] if record else []
