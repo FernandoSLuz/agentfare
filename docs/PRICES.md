@@ -63,7 +63,7 @@ Three models have no verified price, so their spend is left out of dollar totals
 
 Some prices carry a date that will change them:
 
-- `gpt-5.6-sol` holds its promotional price, read on 2026-09-30 and available at least through 2026-11-21. The promotion has ended: on 2026-12-08 the pricing page lists $5.00, $0.50 and $30.00. The row keeps the promotional price, because the table has one price per model and the sessions from the promotion were billed at it. A session from after the promotion is under-counted by 20% on input and cache reads and by a third on output.
+- `gpt-5.6-sol` holds its promotional price, read on 2026-09-30 and available at least through 2026-11-21. The promotion has ended: on 2026-12-08 the pricing page lists $5.00, $0.50 and $30.00. The row keeps the promotional price, because the sessions from the promotion were billed at it and no page gives the day the promotion ended, which the row would need to hold both prices ([A price that changed](#a-price-that-changed)). A session from after the promotion is under-counted by 20% on input and cache reads and by a third on output.
 - `gemini-3.6-flash`, `gemini-3.7-flash` and `gemini-3.8-flash` have an introductory price through 2026-12-31. From 2027-01-01 the page lists $1.50, $0.15 and $7.50.
 - `gemini-3.1-flash-lite` is listed for shutdown on 2027-05-07 at the earliest.
 - `claude-haiku-4-5` is active, and the deprecations page gives 2026-10-15 as the earliest retirement date.

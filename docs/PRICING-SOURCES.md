@@ -400,11 +400,12 @@ The same reading showed one difference that this change leaves alone:
 * **The promotion of `gpt-5.6-sol` ended.** The pricing page and the model page list 5.00 / 0.50 / 6.25 / 30.00
   now, and the Codex pricing page says: "The GPT-5.6 Sol promotion for purchased credits ran at least through
   November 21, 2026, and has now ended. For past usage, the rates in effect at the time still apply." No page
-  gives the day it ended. The row still holds the promotional 4.00 / 0.40 / 5.00 / 20.00. The table has one
-  price per model, so the list price would reprice the sessions from the promotion too: on the development
-  machine all 100 sessions of this model are from September 2026, and Codex took the model out of its picker
-  on 2026-12-02. Until the row changes, a session from after the promotion is under-counted by 20% on input
-  and cache reads and by a third on output.
+  gives the day it ended. The row still holds the promotional 4.00 / 0.40 / 5.00 / 20.00. The list price
+  alone would reprice the sessions from the promotion too, and to hold both prices (`before`) the row needs
+  the first day of the list price, which no page gives: on the development machine all 100 sessions of this
+  model are from September 2026, and Codex took the model out of its picker on 2026-12-02. Until the row
+  changes, a session from after the promotion is under-counted by 20% on input and cache reads and by a third
+  on output.
 
 The other five OpenAI rows of the Standard table (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-terra` and
 `gpt-5.6-luna`) have the same prices in it as on 2026-09-30. Their rows and dates were not touched.
