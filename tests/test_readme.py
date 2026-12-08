@@ -1,30 +1,36 @@
-"""Drift guard for the public documentation: README.md, CONTRIBUTING.md, the community files and docs/.
+"""Drift guard for the public documentation: README.md and its pages in docs/, CONTRIBUTING.md, the community files and docs/.
 
-Everything the README shows that can be computed is computed here, so a change to the output, the price table or the
-config defaults fails a test until the README follows:
+The README is short. It says what AgentFare is, how to install it and how to try it, what it measures and what it does not,
+and it points to the pages of docs/ that hold the rest: GETTING-STARTED.md, SCREENSHOTS.md, HOW-IT-WORKS.md, COMMANDS.md,
+CONFIGURATION.md, PRICES.md, LIMITATIONS.md and FAQ.md. "The guide" below is the README together with these pages.
+
+Everything the guide shows that can be computed is computed here, so a change to the output, the price table or the
+config defaults fails a test until the guide follows:
 
 * Output blocks. A fenced block that has ``<!-- run: agentfare summary -->`` on the line above it holds the exact
   standard output of that command on the synthetic fixtures (tests/fixtures), with a fresh data directory, a frozen
   clock, ``COLUMNS=100`` and no colour. The test runs the command and compares line by line (the spaces at the end of a
   line and the final newline aside). Progress notes go to stderr and are not part of the block.
-* Generated tables. Between ``<!-- generated: NAME -->`` and ``<!-- /generated -->`` the README holds a table that
+* Generated tables. Between ``<!-- generated: NAME -->`` and ``<!-- /generated -->`` a page holds a table that
   this file builds from ``pricing.yaml`` (prices), ``DEFAULT_CONFIG`` (signals, tiers, run rules, config keys) and a run
   of ``advise --json`` on the fixtures (the worked example).
 * Figures in the prose. The worked example and the sentences that repeat its numbers are rebuilt from the parsed fixtures,
   the price table and ``advise --json``, so one edited occurrence fails.
-* Commands. Every ``agentfare ...`` line in a ``sh`` block must be a real command with real flags, and the README must
+* Commands. Every ``agentfare ...`` line in a ``sh`` block must be a real command with real flags, and the guide must
   show every command the app registers.
 * Links. Relative links in README.md, README.pt-BR.md, CONTRIBUTING.md, the community files and docs/*.md must point at files (and
-  headings) that exist. The Portuguese README has its own structural test, tests/test_readme_pt.py.
+  headings) that exist. The Portuguese files have their own structural test, tests/test_readme_pt.py.
+* Size. README.md and README.pt-BR.md have at most 150 lines, a sentence the README repeats from a page is still what the
+  page says, and the table of the README has a row for every document of docs/.
 * The demo script runs (also without `agentfare` on PATH), is deterministic, and prints each command before its output.
 * No line of a document ends in spaces.
 
-To bring the README back in line after a deliberate change:
+To bring the guide back in line after a deliberate change:
 
     python tests/test_readme.py --write
 
 which rewrites every generated table and every output block from the real thing, without the padding Rich puts at the
-end of a line, so that the README stays clean for ``git diff --check``.
+end of a line, so that the pages stay clean for ``git diff --check``.
 """
 
 from __future__ import annotations
@@ -61,16 +67,24 @@ from agentfare.pricing import PRICE_FIELDS, ModelPrice, builtin_path, load_prici
 from agentfare.router import EXTRA_KEYWORDS, MEDIUM_POINTS
 
 ROOT = Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
 README = ROOT / "README.md"
 README_PT = ROOT / "README.pt-BR.md"
+README_MAX_LINES = 150
+# The pages that hold the long sections of the guide. Each has a Brazilian Portuguese twin, docs/NAME.pt-BR.md.
+PAGE_NAMES = ("GETTING-STARTED", "SCREENSHOTS", "HOW-IT-WORKS", "COMMANDS", "CONFIGURATION", "PRICES", "LIMITATIONS", "FAQ")
+PAGES = [DOCS / f"{name}.md" for name in PAGE_NAMES]
+PAGES_PT = [DOCS / f"{name}.pt-BR.md" for name in PAGE_NAMES]
+GUIDE = [README, *PAGES]  # the guide in English: what a test of "the guide" reads
+GUIDE_PT = [README_PT, *PAGES_PT]
 COMMUNITY_DOCS = [ROOT / "CHANGELOG.md", ROOT / "SECURITY.md", ROOT / "CODE_OF_CONDUCT.md"]
 FIXTURES = ROOT / "tests" / "fixtures"
 DEMO_SCRIPT = ROOT / "scripts" / "demo.sh"
 DEMO_TAPE = ROOT / "demo.tape"
 COMMAND_DOCS = [
-    README, README_PT, ROOT / "CONTRIBUTING.md", *COMMUNITY_DOCS, ROOT / "docs" / "DEMO.md", ROOT / "docs" / "LOG-FORMATS.md", ROOT / "docs" / "ARCHITECTURE.md",
+    *GUIDE, *GUIDE_PT, ROOT / "CONTRIBUTING.md", *COMMUNITY_DOCS, DOCS / "DEMO.md", DOCS / "LOG-FORMATS.md", DOCS / "ARCHITECTURE.md",
 ]  # fmt: skip
-LINKED_DOCS = [README, README_PT, ROOT / "CONTRIBUTING.md", *COMMUNITY_DOCS, *sorted((ROOT / "docs").glob("*.md"))]
+LINKED_DOCS = [README, README_PT, ROOT / "CONTRIBUTING.md", *COMMUNITY_DOCS, *sorted(DOCS.glob("*.md"))]
 NOW = "2026-09-30T12:00:00Z"
 COLUMNS = "100"
 
@@ -83,7 +97,7 @@ def pinned_env(home: Path) -> dict[str, str]:
         HOME=str(home), AGENTFARE_HOME=str(home / "agentfare"), AGENTFARE_NOW=NOW, AGENTFARE_CONFIG=str(FIXTURES / "config.yaml"),
         COLUMNS=COLUMNS, NO_COLOR="1", TERM="dumb", PYTHONIOENCODING="utf-8", PYTHONUTF8="1",
     )  # fmt: skip
-    # The README shows what `run` prints on a machine that has the agents installed (it warns when the program is missing), and a CI
+    # The guide shows what `run` prints on a machine that has the agents installed (it warns when the program is missing), and a CI
     # runner has none of them: stand-ins that are never started (`--dry-run`) make the panel the same everywhere.
     stubs = home / "agent-stubs"
     stubs.mkdir(parents=True, exist_ok=True)
@@ -114,12 +128,12 @@ def agentfare(args: list[str], *, ingested: bool = False) -> subprocess.Complete
 
 def squash(text: str) -> str:
     """``text`` without the spaces at the end of each line. Rich pads its table cells, and an editor, a hook or
-    ``git diff --check`` would strip them from the README, so they never count."""
+    ``git diff --check`` would strip them from a page, so they never count."""
     return "\n".join(line.rstrip() for line in text.split("\n"))
 
 
 def output_of(command: str) -> str:
-    """Standard output of a README marker command (``agentfare summary``), without its final newline or the padding of its lines."""
+    """Standard output of a marker command (``agentfare summary``), without its final newline or the padding of its lines."""
     argv = shlex.split(command)
     assert argv[0] == "agentfare", f"a run marker must start with agentfare: {command!r}"
     done = agentfare(argv[1:], ingested=argv[1] == "run")
@@ -254,7 +268,7 @@ CONFIG_TEXT = {
 
 
 def config_leaves(node: Any, path: tuple[str, ...] = ()) -> Iterator[tuple[str, Any]]:
-    """The keys the README documents: a mapping of mappings is walked, a mapping of plain values is one key."""
+    """The keys the guide documents: a mapping of mappings is walked, a mapping of plain values is one key."""
     if isinstance(node, dict) and (len(node) == 1 or any(isinstance(v, dict) for v in node.values())):
         for key, value in node.items():
             yield from config_leaves(value, (*path, key))
@@ -285,7 +299,7 @@ GENERATORS: dict[str, Callable[[], str]] = {
 }  # fmt: skip
 
 
-# ---- reading and rewriting the README -----------------------------------------------------------------------------
+# ---- reading and rewriting the guide ------------------------------------------------------------------------------
 FENCE = re.compile(r"^```([\w-]*)[ \t]*\n(.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
 RUNNABLE = re.compile(r"<!-- run: (?P<cmd>[^\n]*?) -->\n```[ \t]*\n(?P<out>.*?)\n```[ \t]*$", re.MULTILINE | re.DOTALL)
 GENERATED = re.compile(r"(?P<open><!-- generated: (?P<name>[a-z-]+) -->\n)(?P<body>.*?)(?P<close><!-- /generated -->)", re.DOTALL)
@@ -302,8 +316,13 @@ def synced(text: str) -> str:
     return RUNNABLE.sub(lambda m: f"<!-- run: {m['cmd']} -->\n```\n{output_of(m['cmd'])}\n```", text)
 
 
-def readme_text() -> str:
-    return README.read_text(encoding="utf-8")
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def guide_text() -> str:
+    """The README and its pages as one text: what the guide says is looked for in all of it, wherever the sentence lives."""
+    return "\n".join(read(path) for path in GUIDE)
 
 
 def without_code(text: str) -> str:
@@ -312,20 +331,20 @@ def without_code(text: str) -> str:
     return re.sub(r"`[^`\n]*`", "", text)
 
 
-RUN_BLOCKS = [(m["cmd"], m["out"]) for m in RUNNABLE.finditer(readme_text())]
+RUN_BLOCKS = [(m["cmd"], m["out"]) for path in GUIDE for m in RUNNABLE.finditer(read(path))]
 
 
 # ---- (a) output blocks --------------------------------------------------------------------------------------------
-def test_the_readme_has_output_blocks_for_the_main_commands() -> None:
+def test_the_guide_has_output_blocks_for_the_main_commands() -> None:
     commands = [command for command, _ in RUN_BLOCKS]
     for wanted in ("agentfare summary", "agentfare advise", "agentfare sessions", "agentfare models"):
-        assert wanted in commands, f"the README should show the output of `{wanted}`"
-    assert any(c.startswith("agentfare run --dry-run") for c in commands), "the README should show a `run --dry-run` decision"
+        assert wanted in commands, f"the guide should show the output of `{wanted}`"
+    assert any(c.startswith("agentfare run --dry-run") for c in commands), "the guide should show a `run --dry-run` decision"
 
 
 @pytest.mark.parametrize(("command", "expected"), RUN_BLOCKS, ids=[command for command, _ in RUN_BLOCKS])
 def test_an_output_block_is_what_the_command_prints(command: str, expected: str) -> None:
-    assert output_of(command) == squash(expected), "README output block is out of date: run `python tests/test_readme.py --write`"
+    assert output_of(command) == squash(expected), "the output block is out of date: run `python tests/test_readme.py --write`"
 
 
 # ---- (b) every documented command parses --------------------------------------------------------------------------
@@ -444,24 +463,35 @@ def test_a_documented_command_parses(label: str, args: list[str]) -> None:
         assert flag in help_text(command), f"{label}: `agentfare {command or ''} --help` does not list {flag}"
 
 
-def test_the_readme_shows_every_command() -> None:
-    shown = {args[0] for label, args in all_invocations() if label.startswith("README") and args and not args[0].startswith("-")}
-    assert set(GROUP.commands) <= shown, f"README code blocks never use: {sorted(set(GROUP.commands) - shown)}"
+def commands_shown(pages: list[Path]) -> set[str]:
+    """The commands that the ``sh`` blocks of these pages use."""
+    return {args[0] for page in pages for _, args in invocations(page) if args and not args[0].startswith("-")}
+
+
+def test_the_guide_shows_every_command() -> None:
+    """The English guide and the Portuguese one, each on its own: a command is never shown in one language only."""
+    for pages in (GUIDE, GUIDE_PT):
+        missing = sorted(set(GROUP.commands) - commands_shown(pages))
+        assert not missing, f"the code blocks of {pages[0].name} and its pages never use: {missing}"
 
 
 # ---- (c) generated tables -----------------------------------------------------------------------------------------
 def generated_blocks() -> dict[str, str]:
-    return {m["name"]: m["body"] for m in GENERATED.finditer(readme_text())}
+    """Name to body of the generated tables of the guide. A table lives on one page: a second copy would be a second place to edit."""
+    found = [(m["name"], m["body"]) for path in GUIDE for m in GENERATED.finditer(read(path))]
+    names = [name for name, _ in found]
+    assert len(names) == len(set(names)), f"a generated table is on two pages: {sorted(n for n in set(names) if names.count(n) > 1)}"
+    return dict(found)
 
 
-def test_the_readme_has_every_generated_block() -> None:
+def test_the_guide_has_every_generated_block() -> None:
     assert set(generated_blocks()) == set(GENERATORS)
 
 
 @pytest.mark.parametrize("name", sorted(GENERATORS))
 def test_a_generated_block_is_in_sync(name: str) -> None:
     found = generated_blocks().get(name)
-    assert found is not None, f"the README has no <!-- generated: {name} --> block"
+    assert found is not None, f"the guide has no <!-- generated: {name} --> block"
     assert found == block(GENERATORS[name]()), f"the {name} table is out of date: run `python tests/test_readme.py --write`"
 
 
@@ -476,26 +506,26 @@ def test_the_price_table_lists_every_model_of_pricing_yaml() -> None:
 
 
 def pricing_prose() -> str:
-    """The text of the "Pricing sources" section without its generated table: where the README explains the prices. The
-    section runs to the next heading of its own level."""
-    text = readme_text()
+    """The text of the "Pricing sources" section of docs/PRICES.md without its generated table: where the guide explains the
+    prices. The section runs to the next heading of its own level, or to the end of the page."""
+    text = read(DOCS / "PRICES.md")
     start = text.index("\n## Pricing sources\n")
-    end = text.index("\n## ", start + 1)
-    return GENERATED.sub("", text[start:end])
+    end = text.find("\n## ", start + 1)
+    return GENERATED.sub("", text[start : end if end != -1 else len(text)])
 
 
-def test_the_readme_explains_the_unverified_models_and_the_dated_prices() -> None:
+def test_the_guide_explains_the_unverified_models_and_the_dated_prices() -> None:
     """The prose of the pricing section (not the table, and not a mention elsewhere) names every model without a price and
     every date that a price note carries."""
     prices = load_pricing(path=builtin_path())
     prose = pricing_prose()
     for model, price in prices.models.items():
         if not price.priced:
-            assert f"`{model}`" in prose, f"the README should say why {model} is unverified"
+            assert f"`{model}`" in prose, f"docs/PRICES.md should say why {model} is unverified"
     dates = {d for price in prices.models.values() for d in re.findall(r"\b\d{4}-\d{2}-\d{2}\b", price.note)}
-    assert dates, "pricing.yaml no longer has a dated note: drop this check together with the README paragraph"
+    assert dates, "pricing.yaml no longer has a dated note: drop this check together with the paragraph of docs/PRICES.md"
     for date in sorted(dates):
-        assert date in prose, f"pricing.yaml has a note dated {date}; the README should mention it"
+        assert date in prose, f"pricing.yaml has a note dated {date}; docs/PRICES.md should mention it"
 
 
 def test_the_worked_example_is_what_the_cost_engine_says() -> None:
@@ -508,13 +538,13 @@ def test_the_worked_example_is_what_the_cost_engine_says() -> None:
     session = Usage(input=40_000, cache_read=60_000, output=6_000)
     assert usage_cost_ucents(session, astra) == 76_000_000  # $0.76
     assert usage_cost_ucents(session, sol) == 14_600_000  # $0.146
-    text = readme_text()
+    text = guide_text()
     for needle in ("40,000 x $10", "60,000 x $1 ", "6,000 x $50", "= $0.76", "= $0.146", "5.2x", "76,000,000"):
         assert needle in text, f"the worked example should contain {needle!r}"
 
 
 def dollars(ucents: int) -> str:
-    """``$0.76``, ``$0.146``: dollars with at least two decimals and no zero beyond them, as the README prose writes a small amount."""
+    """``$0.76``, ``$0.146``: dollars with at least two decimals and no zero beyond them, as the prose of the guide writes a small amount."""
     return "$" + price_text(Decimal(ucents) / Decimal(100_000_000))
 
 
@@ -575,42 +605,45 @@ def test_every_figure_of_the_worked_example_and_the_narrative_is_what_the_engine
         f"The Claude Code session scored {by_agent['claude']['score']} of 10 ({by_agent['claude']['tier']})",
         f"The Claude Code session scores {by_agent['claude']['score']} ({by_agent['claude']['tier']})",
     ]  # fmt: skip
-    flat = "\n".join(" ".join(row.split()) for row in readme_text().splitlines())
+    flat = "\n".join(" ".join(row.split()) for row in guide_text().splitlines())
     for sentence in expected:
-        assert sentence in flat, f"the README should say: {sentence}"
+        assert sentence in flat, f"the guide should say: {sentence}"
 
 
-# ---- facts the README states about the code --------------------------------------------------------------------
-def test_the_readme_lists_the_database_columns_and_the_schema_version() -> None:
-    text = readme_text()
+# ---- facts the guide states about the code ---------------------------------------------------------------------
+def test_the_guide_lists_the_database_columns_and_the_schema_version() -> None:
+    text = guide_text()
     with Store(":memory:") as store:
         for name in ("sessions", "session_usage", "ingested_files"):
             assert f"`{name}`" in text
             for row in store.conn.execute(f"PRAGMA table_info({name})"):
-                assert f"`{row['name']}`" in text, f"the README should list column {name}.{row['name']}"
+                assert f"`{row['name']}`" in text, f"the guide should list column {name}.{row['name']}"
         version = store.conn.execute("PRAGMA user_version").fetchone()[0]
     assert f"(currently {version})" in text
 
 
-def test_the_readme_names_the_default_models_and_limits() -> None:
-    prose = GENERATED.sub("", readme_text())
+def test_the_guide_names_the_default_models_and_limits() -> None:
+    prose = GENERATED.sub("", guide_text())
     router = DEFAULT_CONFIG["router"]
     models = {m for per_agent in router["run"]["models"].values() for m in per_agent.values()} | set(router["recommend"].values())
     for model in sorted(m for m in models if m):
-        assert f"`{model}`" in prose, f"the README should name the default model {model}"
+        assert f"`{model}`" in prose, f"the guide should name the default model {model}"
     assert f"({router['min_saving_ratio']})" in prose and f"{router['advise']['min_cost_cents']} cents" in prose
 
 
-def test_the_readme_agrees_with_the_package_metadata() -> None:
+def test_the_guide_agrees_with_the_package_metadata() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     urls = project["urls"]
     assert urls["Homepage"] == urls["Source"] == "https://github.com/FernandoSLuz/agentfare"
     assert urls["Issues"] == urls["Homepage"] + "/issues"
     assert project["requires-python"] == ">=3.11"
-    for doc in (README, ROOT / "CONTRIBUTING.md"):
-        assert f"git clone {urls['Source']}" in doc.read_text(encoding="utf-8")
-    text = readme_text()
-    assert "Python 3.11 or newer" in text and f"The version is {__version__}" in text
+    for doc in (DOCS / "GETTING-STARTED.md", ROOT / "CONTRIBUTING.md"):  # the install from a clone
+        assert f"git clone {urls['Source']}" in read(doc), doc.name
+    for doc in (README, DOCS / "GETTING-STARTED.md"):
+        assert "Python 3.11 or newer" in read(doc), doc.name
+    stated = re.findall(r"The version is (\S+)", guide_text())
+    assert stated == [__version__], f"the guide names the version once, in docs/LIMITATIONS.md, and it is {__version__}: found {stated}"
+    assert f"The version is {__version__}" in read(DOCS / "LIMITATIONS.md")
 
 
 # ---- (d) links ----------------------------------------------------------------------------------------------------
@@ -657,6 +690,7 @@ def test_a_relative_link_resolves(path: Path, target: str) -> None:
 def test_the_readme_links_the_documents_it_defers_to() -> None:
     linked = {target.partition("#")[0] for path, target in LINKS if path == README}
     for wanted in (
+        *(f"docs/{name}.md" for name in PAGE_NAMES),
         "docs/ROUTING.md", "docs/PRICING-SOURCES.md", "docs/LOG-FORMATS.md", "docs/DEMO.md", "docs/ARCHITECTURE.md", "CONTRIBUTING.md", "LICENSE",
     ):  # fmt: skip
         assert wanted in linked, f"the README should link {wanted}"
@@ -732,15 +766,15 @@ def test_the_demo_script_falls_back_to_python_when_agentfare_is_not_on_the_path(
 
 
 @needs_bash
-def test_the_demo_script_is_deterministic_and_matches_the_readme() -> None:
+def test_the_demo_script_is_deterministic_and_matches_the_guide() -> None:
     first, second = run_demo(), run_demo()
     assert first.returncode == 0 and second.returncode == 0
     assert first.stdout == second.stdout
     steps = re.findall(r"^step '(.*)'$", DEMO_SCRIPT.read_text(encoding="utf-8"), re.MULTILINE)
     shared = [(command, expected) for command, expected in RUN_BLOCKS if command in steps]
-    assert len(shared) >= 3, "the README and the demo should show the same summary, advise and run examples"
+    assert len(shared) >= 3, "the guide and the demo should show the same summary, advise and run examples"
     for command, expected in shared:
-        assert squash(expected) in squash(first.stdout), f"README block of `{command}` differs from what scripts/demo.sh prints"
+        assert squash(expected) in squash(first.stdout), f"the output block of `{command}` differs from what scripts/demo.sh prints"
 
 
 def test_the_vhs_tape_records_the_demo_script() -> None:
@@ -753,39 +787,98 @@ def test_the_vhs_tape_records_the_demo_script() -> None:
 
 
 # ---- claims a first reader can check ---------------------------------------------------------------------------------
-def test_what_the_readme_says_about_the_size_of_the_clone_is_true() -> None:
-    """`run` counts the files under the directory it starts in, so the README tells people to run it from a small one: the clone has
-    more files than the `repo_files` rule needs to add a point, and it must keep saying so only while that is true."""
+def test_what_the_guide_says_about_the_size_of_the_clone_is_true() -> None:
+    """`run` counts the files under the directory it starts in, so docs/COMMANDS.md tells people to run it from a small one: the clone
+    has more files than the `repo_files` rule needs to add a point, and it must keep saying so only while that is true."""
     from agentfare.router import count_files
 
     medium = DEFAULT_CONFIG["router"]["run"]["repo_files"]["medium"]
-    assert count_files(ROOT, medium) >= medium, f"the clone has fewer than {medium} files: the README (both languages) says it has more"
-    for path in (README, README_PT):
-        text = path.read_text(encoding="utf-8")
-        assert not re.search(r"fewer than 200 files|menos de 200 arquivos", text), f"{path.name} says the clone is small enough for `run`"
-        assert re.search(r"more than 200 files|mais de 200 arquivos", text), f"{path.name} should tell people to run `run` from a small directory"
+    assert count_files(ROOT, medium) >= medium, f"the clone has fewer than {medium} files: docs/COMMANDS.md (both languages) says it has more"
+    for path in (*GUIDE, *GUIDE_PT):
+        assert not re.search(r"fewer than 200 files|menos de 200 arquivos", read(path)), f"{path.name} says the clone is small enough for `run`"
+    for path in (DOCS / "COMMANDS.md", DOCS / "COMMANDS.pt-BR.md"):
+        assert re.search(r"more than 200 files|mais de 200 arquivos", read(path)), f"{path.name} should tell people to run `run` from a small directory"
 
 
-@pytest.mark.parametrize("path", [README, README_PT, ROOT / "docs" / "PRICING-SOURCES.md"], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [*GUIDE, *GUIDE_PT, DOCS / "PRICING-SOURCES.md"], ids=lambda p: p.name)
 def test_no_recipe_needs_agentfare_to_be_importable_from_the_python_on_path(path: Path) -> None:
     """uv and pipx keep AgentFare in an environment of its own, so `python -c 'import agentfare...'` fails after the install the
-    README recommends (and `python` does not exist on a stock macOS or Debian). A recipe asks the `agentfare` command instead."""
+    guide recommends (and `python` does not exist on a stock macOS or Debian). A recipe asks the `agentfare` command instead."""
     text = path.read_text(encoding="utf-8")
     assert not re.search(r"python3? -c ['\"]\s*import agentfare", text), f"{path.name}: use `agentfare prices --json` rather than importing the package"
+
+
+# ---- the README is short, and the pages hold the rest ------------------------------------------------------------------
+def test_every_page_of_the_guide_exists_in_both_languages() -> None:
+    for page in (*GUIDE, *GUIDE_PT):
+        assert page.is_file(), f"{page.relative_to(ROOT)} is missing"
+
+
+@pytest.mark.parametrize("path", [README, README_PT], ids=lambda p: p.name)
+def test_the_readme_stays_short(path: Path) -> None:
+    lines = read(path).count("\n")
+    assert lines <= README_MAX_LINES, f"{path.name} has {lines} lines and the limit is {README_MAX_LINES}: a long section goes to a page of docs/"
+
+
+# Sections of the README that are the short form of a page: (page, heading in README.md, heading in README.pt-BR.md).
+REPEATED = (
+    ("GETTING-STARTED", "Quick start", "Início rápido"),
+    ("LIMITATIONS", "Limitations", "Limitações"),
+    ("FAQ", "FAQ and troubleshooting", "Perguntas frequentes e solução de problemas"),
+)
+# A sentence that sends the reader to the page, which the page itself does not hold: it starts with a link named by the path of the page.
+POINTER = re.compile(r"(?:O )?\[docs/[\w.-]+\]\(docs/[^)\s]+\)[^.\n]*\.")
+
+
+def section(text: str, title: str) -> str:
+    """What stands under the ``## title`` heading of a page, up to the next heading of that level."""
+    heading = f"\n## {title}\n"
+    start = text.index(heading) + len(heading)
+    end = text.find("\n## ", start)
+    return text[start : end if end != -1 else len(text)]
+
+
+@pytest.mark.parametrize(("page", "english", "portuguese"), REPEATED, ids=[entry[0] for entry in REPEATED])
+def test_what_the_readme_repeats_from_a_page_is_what_the_page_says(page: str, english: str, portuguese: str) -> None:
+    """These sections of the README are made of sentences of a page. Each line of them, without the sentence that points to the
+    page, must still be in the page, so a figure or a rule that is edited in one of the two places fails here."""
+    for readme, title, suffix in ((README, english, ".md"), (README_PT, portuguese, ".pt-BR.md")):
+        full = read(DOCS / f"{page}{suffix}")
+        lines = [POINTER.sub("", line).strip().replace("](docs/", "](") for line in section(read(readme), title).split("\n")]
+        kept = [line for line in lines if line]
+        assert len(kept) >= 2, f"{readme.name}: the section {title!r} is empty"
+        for line in kept:
+            assert line in full, f"{readme.name} says under {title!r} what docs/{page}{suffix} does not say: {line[:120]}"
+
+
+TABLE_ROW = re.compile(r"^\| \[(?P<name>[^\]]+)\]\((?P<target>[^)\s]+)\) \|", re.MULTILINE)
+
+
+@pytest.mark.parametrize(("readme", "title", "twin"), [(README, "Documentation", ".md"), (README_PT, "Documentação", ".pt-BR.md")], ids=["README.md", "README.pt-BR.md"])
+def test_the_table_of_the_readme_lists_every_document_of_docs(readme: Path, title: str, twin: str) -> None:
+    """The table is the map of docs/: one row for each document, and the row goes to the file in the language of the README when
+    the document has one. The name of a link is the path it goes to."""
+    english = [path for path in DOCS.glob("*.md") if not path.name.endswith(".pt-BR.md")]
+    wanted = sorted(f"docs/{path.stem}{twin}" if (DOCS / f"{path.stem}{twin}").is_file() else f"docs/{path.name}" for path in english)
+    rows = TABLE_ROW.findall(section(read(readme), title))
+    assert sorted(target for _, target in rows) == wanted, f"{readme.name}: the table under {title!r} has one row for each document of docs/"
+    assert all(name == target for name, target in rows), f"{readme.name}: a row of the table names the file it links"
 
 
 # ---- maintenance entry point --------------------------------------------------------------------------------------
 def main(argv: list[str]) -> int:
     if argv[1:] != ["--write"]:
-        print("usage: python tests/test_readme.py --write   (rebuilds the generated tables and output blocks of README.md)")
+        print("usage: python tests/test_readme.py --write   (rebuilds the generated tables and output blocks of README.md and its pages in docs/)")
         return 2
-    before = readme_text()
-    after = synced(before)
-    if after == before:
-        print("README.md is up to date")
-    else:
-        README.write_text(after, encoding="utf-8")
-        print("README.md updated")
+    for path in GUIDE:
+        before = read(path)
+        after = synced(before)
+        name = path.relative_to(ROOT).as_posix()
+        if after == before:
+            print(f"{name} is up to date")
+        else:
+            path.write_text(after, encoding="utf-8")
+            print(f"{name} updated")
     return 0
 
 

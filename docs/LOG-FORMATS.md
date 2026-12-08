@@ -238,8 +238,8 @@ To wire it in:
 2. Add the name to `models.AGENTS` (it drives `get_parser`, the order of ingestion and the `--agent` validation) and to the tuple in `commands/config.py` that lists the sources.
 3. In `DEFAULT_CONFIG_YAML` add `sources.<agent>`. For `agentfare run` add `agents.<agent>` (its commands and model flag) and `router.run.models.<agent>`, and teach `runwrap.SYNTAX` the agent's command line if its prompt and model options should be read.
 4. Make sure every model the agent logs has a row in `pricing.yaml`, or it shows up as unpriced.
-5. Add synthetic logs in the agent's real format under `tests/fixtures/<agent>/`, with a `PRIVACY-CANARY-*` marker in every content field, and write the parser tests: token mapping, de-duplication, malformed lines, unknown records, and the marker in neither the record nor the database bytes. Extend `tests/fixtures/config.yaml` only if the sample demo should include the agent, since that changes the README output blocks (rebuild them with `python tests/test_readme.py --write`).
+5. Add synthetic logs in the agent's real format under `tests/fixtures/<agent>/`, with a `PRIVACY-CANARY-*` marker in every content field, and write the parser tests: token mapping, de-duplication, malformed lines, unknown records, and the marker in neither the record nor the database bytes. Extend `tests/fixtures/config.yaml` only if the sample demo should include the agent, since that changes the output blocks of the pages the README points to (rebuild them with `python tests/test_readme.py --write`).
 6. Bump `parsers.PARSERS_VERSION`, so that logs already in the database are read again with the new parser.
-7. Document the format here and add a row to the log formats table of the README.
+7. Document the format here and add a row to the table of [Supported agents](GETTING-STARTED.md#supported-agents), in both languages.
 
 Custom agents in the `agents:` config are a different thing: they exist for `agentfare run` and need no parser. Their logs are not ingested.

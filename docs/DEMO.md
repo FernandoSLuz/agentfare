@@ -1,6 +1,6 @@
 # Demo, demo data and images
 
-AgentFare ships with a history that never happened: 45 invented sessions of Claude Code, Codex CLI and Gemini CLI. `agentfare demo` runs the product on it, and every image of the README (the screenshots, the report, the diagram and the GIF) is drawn from it by one script. None of it reads your own logs, and none of it is a recording of a real person's work.
+AgentFare ships with a history that never happened: 45 invented sessions of Claude Code, Codex CLI and Gemini CLI. `agentfare demo` runs the product on it, and every image of the README and its pages (the screenshots, the report, the diagram and the GIF) is drawn from it by one script. None of it reads your own logs, and none of it is a recording of a real person's work.
 
 | File | Role |
 |---|---|
@@ -8,7 +8,7 @@ AgentFare ships with a history that never happened: 45 invented sessions of Clau
 | [`scripts/make_demo_data.py`](../scripts/make_demo_data.py) | Writes those files, deterministically. Its `PLANS` table is the token table of every session |
 | [`src/agentfare/commands/demo.py`](../src/agentfare/commands/demo.py) | The `agentfare demo` command |
 | [`scripts/make_assets.py`](../scripts/make_assets.py) | Draws every file of `docs/images/` from the demo data |
-| `docs/images/` | The images the README shows |
+| `docs/images/` | The images the README and its pages show |
 | [`scripts/demo.sh`](../scripts/demo.sh) and [`demo.tape`](../demo.tape) | A scripted tour for people who want to record a real terminal session instead |
 
 * [The demo data](#the-demo-data)
@@ -134,7 +134,7 @@ DEMO_SET=demo bash scripts/demo.sh      # on the 45 sessions of `agentfare demo`
 DEMO_PAUSE=0 bash scripts/demo.sh       # no pauses, for a quick look
 ```
 
-The first tour is the one `tests/test_readme.py` runs: it shows the summary, the sessions table, the advice, two `run` decisions and the start of the weekly report, and its numbers are the ones of the README. The second is the story of the GIF: the first 30 lines of the summary, the top 3 pieces of advice, a heavy `run` and the start of the report, through `sed` and `fold`, which read everything they are given.
+The first tour is the one `tests/test_readme.py` runs: it shows the summary, the sessions table, the advice, two `run` decisions and the start of the weekly report, and its numbers are the ones of [COMMANDS.md](COMMANDS.md#example-output). The second is the story of the GIF: the first 30 lines of the summary, the top 3 pieces of advice, a heavy `run` and the start of the report, through `sed` and `fold`, which read everything they are given.
 
 | Variable | Effect |
 |---|---|
@@ -237,7 +237,7 @@ A target of under 2 MB keeps the README quick to load. `tests/test_assets.py` fa
 
 ## When to draw it again
 
-Any change to the output of `summary`, `sessions`, `models`, `advise`, `run`, `prices` or `report`, to the price table, to the router rules or to the config defaults changes what the pictures show. After such a change run `python tests/test_readme.py --write` to update the README, and `python scripts/make_assets.py` so that the images do not show old numbers. A change to the demo data needs `python scripts/make_demo_data.py` first, then the same two steps. Embed an image with a relative path, which renders on the repository page:
+Any change to the output of `summary`, `sessions`, `models`, `advise`, `run`, `prices` or `report`, to the price table, to the router rules or to the config defaults changes what the pictures show. After such a change run `python tests/test_readme.py --write` to update the pages, and `python scripts/make_assets.py` so that the images do not show old numbers. A change to the demo data needs `python scripts/make_demo_data.py` first, then the same two steps. Embed an image with a relative path, which renders on the repository page:
 
 ```markdown
 ![AgentFare demo](docs/images/demo.gif)
