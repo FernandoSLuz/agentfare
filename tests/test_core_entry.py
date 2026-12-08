@@ -284,7 +284,8 @@ def flat(text: str) -> str:
 
 # The sentence for an option that does not exist is click's own, and click 8.4.0 reworded it: `No such option: --nope (Possible
 # options: --since, --top)` became `No such option '--nope'. (Did you mean one of: '--since', '--top'?)`. typer 0.24 and 0.25 use
-# the click that is installed, so they print either; a newer typer ships its own copy, with the first wording.
+# the click that is installed, so they print either; a newer typer ships its own copy, with the first wording. The suggestion is
+# looked for in the flat text of the panel: at 100 columns "Did you mean" can end one line and start the next.
 UNKNOWN_NOPE = re.compile(r"No such option:? '?--nope'?")
 SUGGESTION = re.compile(r"Possible options|Did you mean")
 
@@ -294,7 +295,7 @@ def test_a_global_option_after_the_command_says_where_it_goes(command: str, tmp_
     result = CliRunner().invoke(app, [command, "--no-ingest"], env={"COLUMNS": "100"})
     assert result.exit_code == 2
     assert f"No such option: --no-ingest (global options go before the command: agentfare --no-ingest {command})" in flat(result.stderr)
-    assert not SUGGESTION.search(result.stderr) and "Traceback" not in result.output
+    assert not SUGGESTION.search(flat(result.stderr)) and "Traceback" not in result.output
 
 
 def test_the_other_global_options_are_told_the_same(tmp_path: Path) -> None:
@@ -302,7 +303,7 @@ def test_the_other_global_options_are_told_the_same(tmp_path: Path) -> None:
         result = CliRunner().invoke(app, ["summary", option, str(tmp_path)], env={"COLUMNS": "100"})
         assert result.exit_code == 2
         assert f"No such option: {option} (global options go before the command: agentfare {example})" in flat(result.stderr)
-        assert not SUGGESTION.search(result.stderr), "click's own suggestion (--help for --home) must not follow the advice"
+        assert not SUGGESTION.search(flat(result.stderr)), "click's own suggestion (--help for --home) must not follow the advice"
 
 
 def test_the_advice_is_not_given_for_an_option_nobody_has() -> None:
