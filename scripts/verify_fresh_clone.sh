@@ -9,7 +9,7 @@
 #      With --worktree it copies the working tree of a local directory instead (no git is run; uncommitted files are
 #      included; .git, .venv, caches and build output are left out). That is a rehearsal for before the commit: the
 #      proof of a fresh clone is the run without the flag.
-#   2. For each interpreter among python3.11 python3.12 python3.13 python3.14 python3 (missing ones are skipped and said
+#   2. For each interpreter among python3.11 python3.12 python3.13 python3.14 python3.15 python3 (missing ones are skipped and said
 #      so; duplicates and versions below 3.11 are skipped too): a fresh virtualenv, `pip install -e '.[dev]'`,
 #      `agentfare --help` and `agentfare --version`, the fixture demo (`summary` and `advise` on tests/fixtures with a
 #      throwaway AGENTFARE_HOME and a frozen AGENTFARE_NOW) whose numbers must equal the ones in
@@ -17,7 +17,7 @@
 #   3. A PASS/FAIL table, cleanup of every temporary directory, exit status 1 if anything failed.
 #
 # Environment (all optional):
-#   VERIFY_PYTHONS   interpreters to try, instead of "python3.11 python3.12 python3.13 python3.14 python3"
+#   VERIFY_PYTHONS   interpreters to try, instead of "python3.11 python3.12 python3.13 python3.14 python3.15 python3"
 #   VERIFY_PIP_ARGS  extra arguments for `pip install` (e.g. "--no-index --find-links /path/to/wheels" to work offline)
 #   VERIFY_TMPDIR    where the temporary directory goes (default: /tmp, else $TMPDIR; keep the path short, under about 60
 #                    characters: with Chromium installed a long one fails two screenshot tests, see the comment at WORK below)
@@ -56,7 +56,7 @@ fi
 
 FROZEN_NOW="2026-09-30T12:00:00Z"
 COMMANDS="init ingest config summary sessions models advise run report prices doctor demo"
-CANDIDATES="${VERIFY_PYTHONS:-python3.11 python3.12 python3.13 python3.14 python3}"
+CANDIDATES="${VERIFY_PYTHONS:-python3.11 python3.12 python3.13 python3.14 python3.15 python3}"
 
 # The work directory is short on purpose (VERIFY_TMPDIR, else /tmp, else $TMPDIR). The temporary directory of pytest is
 # inside it, and when Chromium is installed tests/test_assets.py starts it there: Chromium keeps a socket in that

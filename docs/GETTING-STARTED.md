@@ -103,7 +103,7 @@ agentfare run --dry-run -- claude -p "fix the typo in the README"
 
 ## Requirements and where AgentFare reads
 
-* Python 3.11 or newer. The test suite has been run on 3.11, 3.12 and 3.14, and CI covers 3.11 to 3.14.
+* Python 3.11 or newer. The test suite has been run on 3.11, 3.12 and 3.14, and CI covers 3.11 to 3.15.
 * Linux or macOS. CI runs on Ubuntu and macOS, and the author has only used it on Linux (see [Limitations](LIMITATIONS.md)).
 * One or more of Claude Code, Codex CLI or Gemini CLI, with session history on the same machine. `agentfare run` also needs the agent's command on your PATH.
 * Four runtime dependencies: Typer, Rich, PyYAML and Jinja2. The database is the SQLite in Python's standard library.
