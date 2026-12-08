@@ -1434,7 +1434,11 @@ def handler(signum, frame):
 for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
     signal.signal(s, handler)
 say("READY\\n")
-time.sleep(30)
+# Not one sleep(30): the test signals us the moment READY appears. A signal that lands after the interpreter last looked for
+# signals and before the sleep starts in the kernel is only recorded, and Python runs the handler when that sleep returns:
+# thirty seconds later, while the test gives up after ten. With short sleeps the handler runs within a tenth of a second.
+for _ in range(300):
+    time.sleep(0.1)
 """
 
 PROBE = """\
@@ -1485,8 +1489,10 @@ def finish(proc: subprocess.Popen[str]) -> tuple[str, str]:
         return proc.communicate(timeout=10)
     except subprocess.TimeoutExpired:
         os.killpg(proc.pid, signal.SIGKILL)
-        proc.communicate()
-        pytest.fail("the wrapper and its agent were still running ten seconds after the signal")
+        out, _ = proc.communicate()
+        # What came after READY tells the two ways to get here apart: nothing means the agent's handler never ran, and
+        # "GOT ..." means the agent answered and something was still running.
+        pytest.fail(f"the wrapper and its agent were still running ten seconds after the signal; after READY they had written {out!r}")
 
 
 def test_ctrl_c_reaches_the_agent_once_and_the_wrapper_waits_for_it(world: World) -> None:
