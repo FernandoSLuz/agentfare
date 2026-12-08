@@ -9,7 +9,7 @@ from .base import LogParser
 
 # Part of every stored file signature (see ``ingest``): bump it whenever any parser's output changes for the same log
 # (a new field, a fixed count, a different slot), so the next run re-reads the logs without asking for --full.
-PARSERS_VERSION = 3
+PARSERS_VERSION = 4
 
 
 def get_parser(agent: str) -> LogParser:

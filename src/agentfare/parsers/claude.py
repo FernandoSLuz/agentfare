@@ -22,6 +22,15 @@ spend, so they are merged into the parent. Rules, each checked against real logs
   ``iterations``; the fourth is a ``fallback_message`` retry. So each bucket takes the larger of
   the top-level counter and the sum of the iterations served by the message's model: an entry
   served by another model (the retry's first attempt) is not added to this one.
+* **Advisor calls.** An ``advisor_message`` iteration is a call to the advisor tool: a sub-inference
+  billed at the advisor model's rates, which the top-level counters leave out (Anthropic's advisor
+  tool page, read on 2026-12-07; ``docs/LOG-FORMATS.md`` has the link). In all 423 responses with
+  such an entry seen on 2026-12-07 the top-level counters are the sum of the ``message`` entries
+  alone. The message's own model served 127 of them, which the rule above already adds. Another
+  model served 296, and those tokens go to that model, in the slot of the response: they are part
+  of what the response cost, and the session then names two models. Claude Code counts them the
+  same way: in 88 of the 97 sessions where the advisor's model did nothing else and a ``cost-state``
+  exists, its totals for that model are exactly the sum of these entries.
 * **Cache writes by TTL.** ``usage.cache_creation`` splits the writes into ``ephemeral_5m_input_tokens``
   (billed at 1.25x the input price) and ``ephemeral_1h_input_tokens`` (2x). The flat
   ``cache_creation_input_tokens`` is the total, and the split only says how much of it is 1-hour: it
@@ -190,6 +199,7 @@ class _Session:
         self.checks_owner = bool(_UUID.fullmatch(session_id))
         self.stamps: list[datetime] = []
         self.responses: dict[str, tuple[str, Usage, datetime | None]] = {}  # message.id -> (model, usage, last timestamp)
+        self.advised: dict[str, dict[str, Usage]] = {}  # message.id -> advisor model -> what its calls inside that response used
         self.tool_ids: set[str] = set()
         self.error_ids: set[str] = set()
         self.files: set[str] = set()
@@ -247,6 +257,9 @@ class _Session:
             usage = _peak(seen[1], usage)
             stamp = max((t for t in (seen[2], stamp) if t), default=None)
         self.responses[key] = (model, usage, stamp)
+        for advisor, used in _advised(message.get("usage"), model).items():
+            held = self.advised.setdefault(key, {})
+            held[advisor] = _peak(held[advisor], used) if advisor in held else used
 
     def _tool_use(self, block: dict[str, Any]) -> None:
         tool_id = block.get("id")
@@ -277,11 +290,12 @@ class _Session:
         started, ended = min(self.stamps), max(self.stamps)
         usage: dict[str, Usage] = {}
         slots: dict[tuple[str, str], Usage] = {}
-        for model, used, when in self.responses.values():
-            if not used.is_empty():
-                usage[model] = usage.get(model, Usage()) + used
-                at = (slot_of(when or started), model)
-                slots[at] = slots.get(at, Usage()) + used
+        for key, (model, used, when) in self.responses.items():
+            for name, part in ((model, used), *self.advised.get(key, {}).items()):
+                if not part.is_empty():
+                    usage[name] = usage.get(name, Usage()) + part
+                    at = (slot_of(when or started), name)
+                    slots[at] = slots.get(at, Usage()) + part
         return SessionRecord(
             agent="claude",
             session_id=self.session_id,
@@ -345,6 +359,20 @@ def _usage(raw: Any, model: Any) -> Usage | None:
             if isinstance(entry, dict) and entry.get("model") in (None, model):
                 served = served + _tokens(entry)
     return _peak(_tokens(raw), served)
+
+
+def _advised(raw: Any, model: Any) -> dict[str, Usage]:
+    """What the advisor calls of one record used, by the model that served them, when it is not ``model``: those tokens are in
+    no top-level counter. Calls served by ``model`` itself are in ``_usage`` already."""
+    used: dict[str, Usage] = {}
+    iterations = raw.get("iterations") if isinstance(raw, dict) else None
+    if isinstance(iterations, list):
+        for entry in iterations:
+            if isinstance(entry, dict) and entry.get("type") == "advisor_message":
+                advisor = entry.get("model")
+                if isinstance(advisor, str) and advisor and advisor not in (model, _SYNTHETIC):
+                    used[advisor] = used.get(advisor, Usage()) + _tokens(entry)
+    return used
 
 
 def _peak(a: Usage, b: Usage) -> Usage:
