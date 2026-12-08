@@ -35,7 +35,8 @@ SEEDED = {
 }
 
 # Every model id the real Claude Code and Codex logs on the dev machine contained (dated Claude ids are
-# covered by the alias test below), the Gemini CLI ids that are still served, and grok-4.7.
+# covered by the alias test below), the Gemini CLI ids that are still served, grok-4.7, and gpt-6.2-sol, which
+# is in none of those logs: it is the model the Codex docs name for everyday coding.
 LOGGED_MODELS = [
     "claude-opus-5-5",
     "claude-sonnet-5-5",
@@ -48,6 +49,9 @@ LOGGED_MODELS = [
     "claude-haiku-4-5",
     "claude-haiku-5-5",
     "gpt-6.1-sol",
+    "gpt-6.1-terra",
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
     "gpt-6-astra",
     "gpt-6-sol",
     "gpt-6-luna",
@@ -166,7 +170,85 @@ def test_gpt_5_6_rows_cite_the_page_view_that_shows_their_cache_writes(table, mo
     assert table.models[model].source == OPENAI_PRICING_MD
 
 
-@pytest.mark.parametrize("model", STANDARD_TABLE_MODELS)
+# The same table as its Markdown view lists it on 2026-12-08. The cache-write column became two (30-minute and 12-hour
+# writes), output moved next to input, and three models joined. The rows of models that are not tabled (gpt-5.5 and older)
+# are left out, as above.
+OPENAI_STANDARD_TABLE_2026_12 = """\
+Prices per 1M tokens.
+
+### Standard pricing data
+
+| Model | Short context input | Short context output | Short context cached input | Short context 30m write | Short context 12h write | Long context input | Long context output | Long context cached input | Long context 30m write | Long context 12h write |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gpt-6.2-astra | $8.00 | $40.00 | $0.40 | $10.00 | $20.00 | $16.00 | $60.00 | $0.80 | $20.00 | $40.00 |
+| gpt-6.2-sol | $2.00 | $10.00 | $0.10 | $2.50 | $5.00 | $4.00 | $15.00 | $0.20 | $5.00 | $10.00 |
+| gpt-6-astra | $10.00 | $50.00 | $1.00 | $12.50 | $25.00 | $20.00 | $75.00 | $2.00 | $25.00 | $50.00 |
+| gpt-6.1-sol | $2.00 | $10.00 | $0.10 | $2.50 | $5.00 | $4.00 | $15.00 | $0.20 | $5.00 | $10.00 |
+| gpt-6.1-terra | $1.00 | $5.00 | $0.05 | $1.25 | $2.50 | $2.00 | $7.50 | $0.10 | $2.50 | $5.00 |
+| gpt-6-luna | $0.10 | $0.50 | $0.01 | $0.125 | $0.25 | $0.20 | $0.75 | $0.02 | $0.25 | $0.50 |
+| gpt-6-sol | $2.00 | $10.00 | $0.20 | $2.50 | $5.00 | $4.00 | $15.00 | $0.40 | $5.00 | $10.00 |
+| gpt-5.6-sol | $5.00 | $30.00 | $0.50 | $6.25 | $12.50 | $10.00 | $45.00 | $1.00 | $12.50 | $25.00 |
+| gpt-5.6-terra | $2.00 | $12.00 | $0.20 | $2.50 | $5.00 | $4.00 | $18.00 | $0.40 | $5.00 | $10.00 |
+| gpt-5.6-luna | $0.20 | $1.20 | $0.02 | $0.25 | $0.50 | $0.40 | $1.80 | $0.04 | $0.50 | $1.00 |
+"""
+STANDARD_TABLE_MODELS_2026_12 = [row.split("|")[1].strip() for row in OPENAI_STANDARD_TABLE_2026_12.splitlines() if row.startswith("| gpt-")]
+EVERY_STANDARD_TABLE_MODEL = sorted({*STANDARD_TABLE_MODELS, *STANDARD_TABLE_MODELS_2026_12})
+
+# OpenAI models added on 2026-12-08 from that table: input, cached input, output and 30-minute cache writes. gpt-6.2-astra and
+# gpt-6.1-terra were in real Codex logs before they were here; gpt-6.2-sol is the one the Codex docs name for everyday coding.
+OPENAI_2026_12 = {
+    "gpt-6.2-astra": ("8.0", "0.40", "40.0", "10.0"),
+    "gpt-6.2-sol": ("2.0", "0.10", "10.0", "2.5"),
+    "gpt-6.1-terra": ("1.0", "0.05", "5.0", "1.25"),
+}
+# What one million tokens of a 12-hour cache write cost on the rows read that day (2.5x input). The schema has one write
+# column for OpenAI, the 30-minute one, so the note carries this price.
+OPENAI_12_HOUR_WRITES = {"gpt-6.2-astra": "20.00", "gpt-6.2-sol": "5.00", "gpt-6.1-terra": "2.50", "gpt-6-luna": "0.25"}
+
+
+def test_the_standard_table_grew_by_the_three_models_added_in_december_2026():
+    assert set(STANDARD_TABLE_MODELS_2026_12) - set(STANDARD_TABLE_MODELS) == set(OPENAI_2026_12)
+    assert set(STANDARD_TABLE_MODELS) <= set(STANDARD_TABLE_MODELS_2026_12)
+
+
+@pytest.mark.parametrize("model", sorted(OPENAI_2026_12))
+def test_the_openai_models_added_in_december_2026_are_priced_as_published(table, model):
+    p = table.models[model]
+    assert (p.input, p.cached_input, p.output, p.cache_write) == tuple(Decimal(v) for v in OPENAI_2026_12[model])
+    assert p.provider == "openai" and p.unverified_fields == () and p.cache_write_1h is None
+    assert p.source == OPENAI_PRICING_MD and p.checked == "2026-12-08"
+    assert table.priced(model) is p
+
+
+def test_gpt_6_luna_was_read_again_where_the_page_still_shows_its_standard_row(table):
+    """The HTML view of the pricing page draws the first rows of each table only, and on 2026-12-08 gpt-6-luna is not one of
+    those of the Standard table any more: `prices --refresh` read its Flex row there and reported the price as changed. The
+    Markdown view shows the row, with the price the table already had."""
+    p = table.models["gpt-6-luna"]
+    assert (p.input, p.cached_input, p.output, p.cache_write) == tuple(Decimal(v) for v in ("0.10", "0.01", "0.50", "0.125"))
+    assert p.source == OPENAI_PRICING_MD and p.checked == "2026-12-08"
+
+
+@pytest.mark.parametrize(("model", "price"), sorted(OPENAI_12_HOUR_WRITES.items()))
+def test_rows_read_in_december_2026_say_what_a_12_hour_cache_write_costs(table, model, price):
+    p = table.models[model]
+    assert "cache_write is the 30-minute rate" in p.note and f"a 12-hour cache write costs {price} " in p.note
+    assert Decimal(price) == p.input * Decimal("2.5") == p.cache_write * 2
+
+
+def test_the_standard_table_read_in_december_2026_confirms_every_openai_row_but_the_promotion_that_ended(table):
+    """Read with the check `prices --refresh` runs. gpt-5.6-sol is the one row the page no longer confirms: its promotion
+    ended and the page lists 5.00 / 0.50 / 30.00 / 6.25, while the row still holds the promotional price read on 2026-09-30.
+    Changing it reprices every session of that model, also the ones from the promotion, so it is a change of its own; when it
+    is made, this test changes with it."""
+    page = extract_text(OPENAI_STANDARD_TABLE_2026_12, "text/markdown")
+    checks = check_page(page, table, STANDARD_TABLE_MODELS_2026_12)
+    assert {model: check.status for model, check in checks.items()} == {**dict.fromkeys(STANDARD_TABLE_MODELS_2026_12, "confirmed"), "gpt-5.6-sol": "changed"}
+    shown = {field.field: field.page for field in checks["gpt-5.6-sol"].fields}
+    assert shown == {"input": Decimal("5.00"), "cached_input": Decimal("0.50"), "output": Decimal("30.00"), "cache_write": Decimal("6.25")}
+
+
+@pytest.mark.parametrize("model", EVERY_STANDARD_TABLE_MODEL)
 def test_notes_do_not_deny_a_row_the_pricing_page_lists(table, model):
     note = table.models[model].note
     assert "does not list" not in note and "lists only" not in note
@@ -175,7 +257,7 @@ def test_notes_do_not_deny_a_row_the_pricing_page_lists(table, model):
 def test_openai_long_context_rule_names_the_cache_rates(table):
     """The pricing page's long-context cells double the cached-input and cache-write rates too, not only input."""
     rows = {name: p for name, p in table.models.items() if p.provider == "openai" and "272K" in p.note}
-    assert set(rows) == set(STANDARD_TABLE_MODELS)
+    assert set(rows) == set(EVERY_STANDARD_TABLE_MODEL)
     for name, p in rows.items():
         assert "2x input and cache rates and 1.5x output" in p.note, name
 

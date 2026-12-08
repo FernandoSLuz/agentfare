@@ -4,7 +4,7 @@
 
 ## Fontes de preços
 
-Todos os preços foram lidos na página de preços ou do modelo do próprio provedor, em dólares americanos por milhão de tokens, na data da coluna Checked: 2026-09-30, exceto `claude-fable-5-2` e `claude-haiku-5-5`, lidos em 2026-12-07. O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) registra o que foi lido onde e o que é ambíguo. Três modelos não têm preço verificado, e alguns preços trazem uma data que vai mudá-los.
+Todos os preços foram lidos na página de preços ou do modelo do próprio provedor, em dólares americanos por milhão de tokens, na data da coluna Checked: 2026-09-30, exceto `claude-fable-5-2` e `claude-haiku-5-5`, lidos em 2026-12-07, e `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra` e `gpt-6-luna`, lidos em 2026-12-08. O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) registra o que foi lido onde e o que é ambíguo. Três modelos não têm preço verificado, e alguns preços trazem uma data que vai mudá-los.
 
 <details>
 <summary>A tabela de preços, os modelos não verificados e os preços com data</summary>
@@ -43,9 +43,12 @@ Um `-` significa que o provedor não publica um preço separado, então vale o p
 | `gpt-5.6-sol` | 4.00 | 0.40 | 20.00 | 5.00 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-09-30 |
 | `gpt-5.6-terra` | 2.00 | 0.20 | 12.00 | 2.50 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-09-30 |
 | `gpt-6-astra` | 10.00 | 1.00 | 50.00 | 12.50 | - | <https://developers.openai.com/api/docs/pricing> | 2026-09-30 |
-| `gpt-6-luna` | 0.10 | 0.01 | 0.50 | 0.125 | - | <https://developers.openai.com/api/docs/pricing> | 2026-09-30 |
+| `gpt-6-luna` | 0.10 | 0.01 | 0.50 | 0.125 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-12-08 |
 | `gpt-6-sol` | 2.00 | 0.20 | 10.00 | 2.50 | - | <https://developers.openai.com/api/docs/models/gpt-6-sol> | 2026-09-30 |
 | `gpt-6.1-sol` | 2.00 | 0.10 | 10.00 | 2.50 | - | <https://developers.openai.com/api/docs/pricing> | 2026-09-30 |
+| `gpt-6.1-terra` | 1.00 | 0.05 | 5.00 | 1.25 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-12-08 |
+| `gpt-6.2-astra` | 8.00 | 0.40 | 40.00 | 10.00 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-12-08 |
+| `gpt-6.2-sol` | 2.00 | 0.10 | 10.00 | 2.50 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-12-08 |
 | `grok-4.7` | 2.00 | 0.50 | 6.00 | - | - | <https://docs.x.ai/developers/models/grok-4.7> | 2026-09-30 |
 
 <!-- /generated -->
@@ -60,7 +63,7 @@ Três modelos não têm preço verificado, então o gasto deles fica fora dos to
 
 Alguns preços trazem uma data que vai mudá-los:
 
-- `gpt-5.6-sol` é um preço promocional, disponível pelo menos até 2026-11-21. Nenhuma das duas páginas da OpenAI diz no que ele se transforma depois.
+- `gpt-5.6-sol` guarda o preço promocional, lido em 2026-09-30 e disponível pelo menos até 2026-11-21. A promoção acabou: em 2026-12-08 a página de preços lista $5.00, $0.50 e $30.00. A linha continua com o preço promocional, porque a tabela tem um preço por modelo e as sessões da promoção foram cobradas por ele. Uma sessão posterior à promoção fica subcontada em 20% na entrada e nas leituras de cache e em um terço na saída.
 - `gemini-3.6-flash`, `gemini-3.7-flash` e `gemini-3.8-flash` têm um preço introdutório até 2026-12-31. A partir de 2027-01-01, a página lista $1.50, $0.15 e $7.50.
 - `gemini-3.1-flash-lite` está listado para desativação em 2027-05-07, na melhor das hipóteses.
 - `claude-haiku-4-5` está ativo, e a página de descontinuações dá 2026-10-15 como a data mais próxima de aposentadoria.
