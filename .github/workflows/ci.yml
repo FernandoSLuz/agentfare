@@ -6,12 +6,25 @@
 #   actions/setup-python  v7.1.0 -> 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  (2026-12-07, after Dependabot moved it from v7.0.0)
 # To update one, look the new tag up the same way and change the SHA and the comment together.
 # Python 3.11 is the floor (pyproject.toml requires-python); 3.14 is what the author develops on.
+#
+# Besides pushes and pull requests, the workflow runs once a week on the default branch (`schedule` below), because the suite
+# can break while nobody pushes: CI was green on 2026-10-29, and at its next run, on 2026-12-07, 9 of the 10 jobs failed with
+# a typer released in between (CHANGELOG.md).
+# What GitHub says about that trigger, read on 2026-12-07 on
+# https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule :
+#   * "Scheduled workflows will only run on the default branch", on its latest commit: no other branch is tested by it.
+#   * "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60
+#     days." Turn it on again in the Actions tab or with `gh workflow enable ci.yml`.
+#   * It "can be delayed during periods of high loads", the start of every hour among them, and a queued run can be dropped.
+#     So the time below is not on the hour, and a week without a run is possible.
 name: CI
 
 on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays at 06:17 UTC
 
 permissions:
   contents: read
