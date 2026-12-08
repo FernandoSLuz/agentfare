@@ -514,6 +514,22 @@ def pricing_prose() -> str:
     return GENERATED.sub("", text[start : end if end != -1 else len(text)])
 
 
+def test_the_guide_dates_the_prices_by_their_oldest_row() -> None:
+    """A row keeps the date it was read (``checked``), and rows are added and refreshed one at a time. The limitations of the
+    README and of docs/LIMITATIONS.md, in both languages, name the oldest of those dates, so "how old can a price here be" has
+    one true answer."""
+    prices = load_pricing(path=builtin_path())
+    oldest = min(str(price.checked) for price in prices.models.values())
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", oldest)
+    for page in (README, DOCS / "LIMITATIONS.md"):
+        assert f"every row carries the date it was read, the oldest {oldest}," in read(page), page.name
+    for page in (README_PT, DOCS / "LIMITATIONS.pt-BR.md"):
+        assert f"cada linha traz a data em que foi lida, a mais antiga {oldest}," in read(page), page.name
+    newest = max(str(price.checked) for price in prices.models.values())
+    prose = pricing_prose()
+    assert oldest in prose and newest in prose, "docs/PRICES.md should say when the prices were read"
+
+
 def test_the_guide_explains_the_unverified_models_and_the_dated_prices() -> None:
     """The prose of the pricing section (not the table, and not a mention elsewhere) names every model without a price and
     every date that a price note carries."""

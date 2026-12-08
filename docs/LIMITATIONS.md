@@ -11,7 +11,7 @@ AgentFare's numbers are estimates. Read this list before you act on one.
 * `advise` compares prices and does not check what your agent can run. By default it compares the light and medium sessions of every agent with `gpt-6.1-sol`, which an agent from another vendor normally cannot run. Point `router.recommend` at a model your own agent supports (see [Tuning](CONFIGURATION.md#tuning)).
 * The default thresholds are the rounded terciles of 470 sessions with prompts from one machine (Claude Code and Codex CLI). Check them against your own distribution before you trust the tiers.
 * Sub-agent threads dominate Codex session counts. On the machine the defaults were calibrated on, 87% of 2,170 Codex sessions were sub-agent or auto-review threads that nobody prompted. They are in the totals, and you did not choose their model.
-* Prices are a snapshot dated 2026-09-30, and some of them expire on named dates (see [Pricing sources](PRICES.md#pricing-sources)).
+* Prices are a snapshot: every row carries the date it was read, the oldest 2026-09-30, and some of them expire on named dates (see [Pricing sources](PRICES.md#pricing-sources)).
 
 ## What is not counted
 

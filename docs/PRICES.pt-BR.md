@@ -4,7 +4,7 @@
 
 ## Fontes de preços
 
-Todos os preços foram lidos em 2026-09-30 na página de preços ou do modelo do próprio provedor, em dólares americanos por milhão de tokens. O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) registra o que foi lido onde e o que é ambíguo. Três modelos não têm preço verificado, e alguns preços trazem uma data que vai mudá-los.
+Todos os preços foram lidos na página de preços ou do modelo do próprio provedor, em dólares americanos por milhão de tokens, na data da coluna Checked: 2026-09-30, exceto `claude-fable-5-2` e `claude-haiku-5-5`, lidos em 2026-12-07. O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) registra o que foi lido onde e o que é ambíguo. Três modelos não têm preço verificado, e alguns preços trazem uma data que vai mudá-los.
 
 <details>
 <summary>A tabela de preços, os modelos não verificados e os preços com data</summary>
@@ -17,7 +17,9 @@ Um `-` significa que o provedor não publica um preço separado, então vale o p
 |---|---|---|---|---|---|---|---|
 | `claude-fable-5` | 10.00 | 1.00 | 50.00 | 12.50 | 20.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-fable-5-1` | 10.00 | 0.25 | 50.00 | 12.50 | 20.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
+| `claude-fable-5-2` | 8.00 | 0.20 | 40.00 | 10.00 | 16.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-07 |
 | `claude-haiku-4-5` | 1.00 | 0.10 | 5.00 | 1.25 | 2.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
+| `claude-haiku-5-5` | 0.10 | 0.01 | 0.50 | 0.125 | 0.20 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-07 |
 | `claude-opus-4-8` | 5.00 | 0.50 | 25.00 | 6.25 | 10.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-opus-5` | 5.00 | 0.50 | 25.00 | 6.25 | 10.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-opus-5-5` | 4.00 | 0.20 | 20.00 | 5.00 | 8.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
@@ -63,7 +65,7 @@ Alguns preços trazem uma data que vai mudá-los:
 - `gemini-3.1-flash-lite` está listado para desativação em 2027-05-07, na melhor das hipóteses.
 - `claude-haiku-4-5` está ativo, e a página de descontinuações dá 2026-10-15 como a data mais próxima de aposentadoria.
 
-A tabela guarda o nível base: processamento padrão e prompts abaixo do limite de contexto longo. Sobretaxas de contexto longo, modo rápido, preços de lote e regionais e tarifas de armazenamento de cache não são modelados, e a nota de cada modelo no arquivo de preços diz quais regras se aplicam a ele.
+A tabela guarda o nível base: processamento padrão e prompts abaixo do limite de contexto longo (no `claude-haiku-5-5`, prompts de até 100.000 tokens; um prompt maior custa cinco vezes mais). Sobretaxas de contexto longo, modo rápido, preços de lote e regionais e tarifas de armazenamento de cache não são modelados, e a nota de cada modelo no arquivo de preços diz quais regras se aplicam a ele.
 
 </details>
 

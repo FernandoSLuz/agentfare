@@ -43,8 +43,10 @@ LOGGED_MODELS = [
     "claude-sonnet-5",
     "claude-fable-5",
     "claude-fable-5-1",
+    "claude-fable-5-2",
     "claude-opus-4-8",
     "claude-haiku-4-5",
+    "claude-haiku-5-5",
     "gpt-6.1-sol",
     "gpt-6-astra",
     "gpt-6-sol",
@@ -94,6 +96,33 @@ OPENAI_5_6 = {
     "gpt-5.6-terra": ("2.0", "0.20", "12.0", "2.5"),
     "gpt-5.6-luna": ("0.20", "0.02", "1.20", "0.25"),
 }
+
+
+# Claude models added after the first table, read on 2026-12-07 from the "Model pricing" table of the Anthropic pricing page:
+# input, cache read, output, 5-minute cache write, 1-hour cache write. Both were in real Claude Code logs before they were here.
+ANTHROPIC_2026_12 = {
+    "claude-fable-5-2": ("8.0", "0.20", "40.0", "10.0", "16.0"),
+    "claude-haiku-5-5": ("0.10", "0.01", "0.50", "0.125", "0.20"),  # the row "for prompts up to 100,000 tokens"
+}
+
+
+@pytest.mark.parametrize("model", sorted(ANTHROPIC_2026_12))
+def test_the_claude_models_added_in_december_2026_are_priced_as_published(table, model):
+    p = table.models[model]
+    assert (p.input, p.cached_input, p.output, p.cache_write, p.cache_write_1h) == tuple(Decimal(v) for v in ANTHROPIC_2026_12[model])
+    assert p.provider == "anthropic" and p.unverified_fields == ()
+    assert p.source == "https://platform.claude.com/docs/en/about-claude/pricing" and p.checked == "2026-12-07"
+    assert table.priced(model) is p
+
+
+def test_claude_haiku_5_5_says_that_a_long_prompt_costs_more(table):
+    """The page prices Haiku 5.5 by prompt length: the row holds the price up to 100,000 tokens, and the schema has no column
+    for the higher one, so the note carries it (a refresh must not drop it)."""
+    note = table.models["claude-haiku-5-5"].note
+    assert "up to 100,000 tokens" in note and "over 100,000 tokens" in note
+    assert "0.50 in / 0.05 cached / 2.50 out" in note and "0.625 and 1.00" in note
+    p = table.models["claude-haiku-5-5"]
+    assert (p.input * 5, p.cached_input * 5, p.output * 5, p.cache_write * 5, p.cache_write_1h * 5) == tuple(Decimal(v) for v in ("0.50", "0.05", "2.50", "0.625", "1.00"))
 
 
 @pytest.mark.parametrize("model", sorted(OPENAI_5_6))
@@ -226,8 +255,8 @@ def test_price_columns_are_sane(table):
 
 
 # Anthropic prices cache writes at 1.25x input (5 minutes) or 2x (1 hour) and cache reads at 0.1x input,
-# except these two models (platform.claude.com pricing page, "Prompt caching").
-ANTHROPIC_CACHE_READ_MULTIPLIER = {"claude-fable-5-1": Decimal("0.025"), "claude-opus-5-5": Decimal("0.05")}
+# except these models (platform.claude.com pricing page, "Prompt caching"; claude-fable-5-2 read there on 2026-12-07).
+ANTHROPIC_CACHE_READ_MULTIPLIER = {"claude-fable-5-1": Decimal("0.025"), "claude-fable-5-2": Decimal("0.025"), "claude-opus-5-5": Decimal("0.05")}
 
 
 def test_anthropic_cache_columns_follow_the_published_multipliers(table):
@@ -327,6 +356,9 @@ def test_aliases_resolve_to_existing_models(table):
         ("claude-opus-5[1m]", "claude-opus-5"),
         ("anthropic/claude-sonnet-5-5", "claude-sonnet-5-5"),
         ("anthropic.claude-opus-5-5", "claude-opus-5-5"),
+        ("anthropic.claude-haiku-5-5", "claude-haiku-5-5"),
+        ("global.anthropic.claude-fable-5-2", "claude-fable-5-2"),
+        ("claude-fable-5-2[1m]", "claude-fable-5-2"),
         ("claude-haiku-4-5@20251001", "claude-haiku-4-5"),
         ("gemini-3.1-pro-preview-customtools", "gemini-3.1-pro-preview"),
         ("models/gemini-2.5-pro", "gemini-2.5-pro"),

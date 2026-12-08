@@ -33,6 +33,18 @@ models:
     checked: 2026-09-30
     note: cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Cache reads are 0.025x input on this model. Thinking tokens are billed as output.
 
+  # claude-fable-5-2 | source: https://platform.claude.com/docs/en/about-claude/pricing | checked: 2026-12-07
+  claude-fable-5-2:
+    provider: anthropic
+    input: 8.0
+    cached_input: 0.20
+    output: 40.0
+    cache_write: 10.0
+    cache_write_1h: 16.0
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    checked: 2026-12-07
+    note: 'cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Cache reads are 0.025x input on this model. Thinking tokens are billed as output. Fast mode (speed: fast) costs $16.00 in / $80.00 out.'
+
   # claude-haiku-4-5 | source: https://platform.claude.com/docs/en/about-claude/pricing | checked: 2026-09-30
   claude-haiku-4-5:
     provider: anthropic
@@ -44,6 +56,18 @@ models:
     source: https://platform.claude.com/docs/en/about-claude/pricing
     checked: 2026-09-30
     note: cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Thinking tokens are billed as output. Active, but the deprecations page says retirement is not sooner than 2026-10-15 (no deprecation announced), so re-check this row then.
+
+  # claude-haiku-5-5 | source: https://platform.claude.com/docs/en/about-claude/pricing | checked: 2026-12-07
+  claude-haiku-5-5:
+    provider: anthropic
+    input: 0.10
+    cached_input: 0.01
+    output: 0.50
+    cache_write: 0.125
+    cache_write_1h: 0.20
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    checked: 2026-12-07
+    note: Rates for prompts up to 100,000 tokens. A request whose prompt is over 100,000 tokens, counting all its input tokens with cache reads and cache writes, costs 5x for all its tokens (0.50 in / 0.05 cached / 2.50 out, cache writes 0.625 and 1.00). cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Thinking tokens are billed as output.
 
   # claude-opus-4-8 | source: https://platform.claude.com/docs/en/about-claude/pricing | checked: 2026-09-30
   claude-opus-4-8:
@@ -335,8 +359,10 @@ models:
 aliases:
   anthropic.claude-fable-5-1: claude-fable-5-1
   anthropic.claude-haiku-4-5: claude-haiku-4-5
+  anthropic.claude-haiku-5-5: claude-haiku-5-5
   anthropic.claude-opus-5-5: claude-opus-5-5
   anthropic.claude-sonnet-5-5: claude-sonnet-5-5
   claude-haiku-4-5-20251001: claude-haiku-4-5
   claude-haiku-4-5@20251001: claude-haiku-4-5
   gemini-3.1-pro-preview-customtools: gemini-3.1-pro-preview
+  global.anthropic.claude-fable-5-2: claude-fable-5-2
