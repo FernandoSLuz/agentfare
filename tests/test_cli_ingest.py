@@ -81,13 +81,14 @@ def test_json_has_stable_keys_and_the_same_numbers(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     report = json.loads(result.stdout)
     assert list(report) == ["files_seen", "files_parsed", "files_unchanged", "sessions_read", "sessions_stored", "by_agent",
-                            "database", "missing_roots", "errors", "files_failed", "duplicate_sessions"]  # additive: the new keys come last
+                            "database", "missing_roots", "errors", "files_failed", "duplicate_sessions",
+                            "files_unsupported"]  # additive: the new keys come last
     assert (report["files_seen"], report["files_parsed"], report["files_unchanged"]) == (3, 3, 0)
     assert (report["sessions_read"], report["sessions_stored"]) == (3, 3)
     assert report["by_agent"] == {"claude": 1, "codex": 1, "gemini": 1}
     assert report["database"] == {"path": str(tmp_path / "agentfare.db"), "sessions": 3}
     assert report["missing_roots"] == report["errors"] == []
-    assert (report["files_failed"], report["duplicate_sessions"]) == (0, 0)
+    assert (report["files_failed"], report["duplicate_sessions"], report["files_unsupported"]) == (0, 0, 0)
     assert "\x1b" not in result.stdout
     again = json.loads(ingest(tmp_path, "--json").stdout)
     assert list(again) == list(report)  # the keys do not depend on what happened

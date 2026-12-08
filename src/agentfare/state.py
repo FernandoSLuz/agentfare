@@ -11,7 +11,7 @@ from rich.markup import escape
 
 from .config import Config, validate
 from .db import Store, StoreError
-from .ingest import IngestReport, duplicates_warning, ingest
+from .ingest import IngestReport, duplicates_warning, ingest, unsupported_warning
 from .pricing import PriceTable, load_pricing
 from .textsafe import clean_text
 
@@ -137,5 +137,7 @@ class AppState:
             self.err.print(f"[yellow]warning:[/yellow] ... and {len(self.last_ingest.errors) - 5} more unreadable files")
         if self.last_ingest.duplicates:
             self.err.print(f"[yellow]warning:[/yellow] {duplicates_warning(self.last_ingest.duplicates)}", soft_wrap=True)
+        if self.last_ingest.files_unsupported:
+            self.err.print(f"[yellow]warning:[/yellow] {unsupported_warning(self.last_ingest.files_unsupported)}", soft_wrap=True)
         if self.last_ingest.sessions:
             self.err.print(f"[dim]ingested {self.last_ingest.sessions} new/updated sessions[/dim]")
