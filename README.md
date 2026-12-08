@@ -100,7 +100,7 @@ AgentFare's numbers are estimates. Read this list before you act on one.
 * `advise` compares prices and does not check what your agent can run. By default it compares the light and medium sessions of every agent with `gpt-6.1-sol`, which an agent from another vendor normally cannot run. Point `router.recommend` at a model your own agent supports (see [Tuning](docs/CONFIGURATION.md#tuning)).
 * The default thresholds are the rounded terciles of 470 sessions with prompts from one machine (Claude Code and Codex CLI). Check them against your own distribution before you trust the tiers.
 * Sub-agent threads dominate Codex session counts. On the machine the defaults were calibrated on, 87% of 2,170 Codex sessions were sub-agent or auto-review threads that nobody prompted. They are in the totals, and you did not choose their model.
-* Prices are a snapshot dated 2026-09-30, and some of them expire on named dates (see [Pricing sources](docs/PRICES.md#pricing-sources)).
+* Prices are a snapshot: every row carries the date it was read, the oldest 2026-09-30, and some of them expire on named dates (see [Pricing sources](docs/PRICES.md#pricing-sources)).
 * Claude bills some calls it never writes to the session log, such as title generation, summaries and compaction, so short Claude sessions can read low. Web search requests ($0.01 each) are not priced either.
 * Calls that Gemini CLI makes outside the chat (its router, compaction summaries, web tools) are not in its session files and so not in the totals.
 * `codex-auto-review` has no published price, so its spend stays out of every dollar total until you price it yourself.

@@ -4,7 +4,7 @@
 
 ## Pricing sources
 
-Every price was read on 2026-09-30 from the provider's own pricing or model page, in US dollars per million tokens. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, and a few prices carry a date that will change them.
+Every price was read from the provider's own pricing or model page, in US dollars per million tokens, on the date in the Checked column: 2026-09-30, except for `claude-fable-5-2` and `claude-haiku-5-5`, read on 2026-12-07. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, and a few prices carry a date that will change them.
 
 <details>
 <summary>The price table, the unverified models and the dated prices</summary>
@@ -17,7 +17,9 @@ A `-` means the provider publishes no separate price, so the input price applies
 |---|---|---|---|---|---|---|---|
 | `claude-fable-5` | 10.00 | 1.00 | 50.00 | 12.50 | 20.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-fable-5-1` | 10.00 | 0.25 | 50.00 | 12.50 | 20.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
+| `claude-fable-5-2` | 8.00 | 0.20 | 40.00 | 10.00 | 16.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-07 |
 | `claude-haiku-4-5` | 1.00 | 0.10 | 5.00 | 1.25 | 2.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
+| `claude-haiku-5-5` | 0.10 | 0.01 | 0.50 | 0.125 | 0.20 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-07 |
 | `claude-opus-4-8` | 5.00 | 0.50 | 25.00 | 6.25 | 10.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-opus-5` | 5.00 | 0.50 | 25.00 | 6.25 | 10.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-opus-5-5` | 4.00 | 0.20 | 20.00 | 5.00 | 8.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
@@ -63,7 +65,7 @@ Some prices carry a date that will change them:
 - `gemini-3.1-flash-lite` is listed for shutdown on 2027-05-07 at the earliest.
 - `claude-haiku-4-5` is active, and the deprecations page gives 2026-10-15 as the earliest retirement date.
 
-The table stores the base tier: standard processing and prompts under the long-context threshold. Long-context surcharges, fast mode, batch and regional pricing and cache storage fees are not modelled, and each model's note in the price file says which rules apply to it.
+The table stores the base tier: standard processing and prompts under the long-context threshold (for `claude-haiku-5-5`, prompts up to 100,000 tokens; a longer one costs five times as much). Long-context surcharges, fast mode, batch and regional pricing and cache storage fees are not modelled, and each model's note in the price file says which rules apply to it.
 
 </details>
 

@@ -1,11 +1,12 @@
 # Price table sources
 
-`src/agentfare/data/pricing.yaml` holds USD prices per 1M tokens. Every value was read on **2026-09-30**
-from the provider's own pricing or model page; a price that could not be read there is the literal string
-`unverified`. No third-party aggregator was used. This file records what was read where, and what is
-ambiguous, so the next refresh can repeat the work. A second full pass on the same day (see "Second pass")
-re-read every page and changed no price that was already in the table, and an independent review pass (see
-"Review pass") changed no price either.
+`src/agentfare/data/pricing.yaml` holds USD prices per 1M tokens. Every value was read from the provider's own
+pricing or model page, on the date in the row's `checked` field: **2026-09-30**, except for the two rows added
+on **2026-12-07**, `claude-fable-5-2` and `claude-haiku-5-5` (see "Rows added on 2026-12-07"). A price that could
+not be read there is the literal string `unverified`. No third-party aggregator was used. This file records what
+was read where, and what is ambiguous, so the next refresh can repeat the work. A second full pass on 2026-09-30
+(see "Second pass") re-read every page and changed no price that was already in the table, and an independent
+review pass (see "Review pass") changed no price either.
 
 ## The official pages
 
@@ -68,6 +69,7 @@ Columns read: base input, base output, 5m writes, 1h writes, hits and refreshes.
 
 | Model id | Input | Output | 5m write (`cache_write`) | 1h write (`cache_write_1h`) | Cache read | Status |
 |---|---|---|---|---|---|---|
+| `claude-fable-5-2` | 8 | 40 | 10 | 16 | 0.20 | verified on 2026-12-07 |
 | `claude-fable-5-1` | 10 | 50 | 12.50 | 20 | 0.25 | verified |
 | `claude-fable-5` | 10 | 50 | 12.50 | 20 | 1.00 | verified |
 | `claude-opus-5-5` | 4 | 20 | 5 | 8 | 0.20 | verified |
@@ -75,16 +77,19 @@ Columns read: base input, base output, 5m writes, 1h writes, hits and refreshes.
 | `claude-opus-4-8` | 5 | 25 | 6.25 | 10 | 0.50 | verified |
 | `claude-sonnet-5-5` | 2 | 10 | 2.50 | 4 | 0.20 | verified |
 | `claude-sonnet-5` | 2 | 10 | 2.50 | 4 | 0.20 | verified |
+| `claude-haiku-5-5` | 0.10 | 0.50 | 0.125 | 0.20 | 0.01 | verified on 2026-12-07 (prompts up to 100,000 tokens) |
 | `claude-haiku-4-5` | 1 | 5 | 1.25 | 2 | 0.10 | verified |
 
 Ids were matched against the model overview and deprecation pages (`claude-haiku-4-5-20251001` is the
 dated API id of `claude-haiku-4-5`). The Bedrock/Google Cloud spellings listed on the overview page are
-aliases: `anthropic.claude-<model>` and `claude-haiku-4-5@20251001`.
+aliases: `anthropic.claude-<model>` (`global.anthropic.claude-fable-5-2` for Fable 5.2) and
+`claude-haiku-4-5@20251001`.
 
 Ambiguities and how they are handled:
 
 * **Cache reads are not always 0.1x input.** The page states 0.025x on Fable 5.1 (and Mythos 5.1) and
-  0.05x on Opus 5.5; every other model tabled uses 0.1x. The table stores the absolute per-model numbers.
+  0.05x on Opus 5.5; every other model tabled on 2026-09-30 uses 0.1x. Fable 5.2 is 0.025x too and Haiku 5.5
+  is 0.1x (both read on 2026-12-07). The table stores the absolute per-model numbers.
 * **1-hour cache writes cost 2x input and have their own column.** The page's multiplier table reads
   "5-minute cache write 1.25x, 1-hour cache write 2x, cache read 0.1x", and the model table lists both write
   columns. Claude Code logs split cache creation into `ephemeral_5m` and `ephemeral_1h` tokens, and `Usage`
@@ -92,8 +97,15 @@ Ambiguities and how they are handled:
 * **Long context.** "Claude 4.6 and later models include the full 1M token context window at standard
   pricing." No surcharge, so `claude-opus-5[1m]` in a log resolves to `claude-opus-5` at the same price.
   Haiku 4.5 has a 200K window (overview page).
-* **Fast mode** (`speed: fast`) costs 2x on Opus 5.5 ($8 / $40) and Opus 5 / 4.8 ($10 / $50). Cache
-  multipliers stack on top. Not modelled; the logs on the development machine contain no fast-mode requests.
+* **Haiku 5.5 is priced by prompt length**, the one Claude model that is (read on 2026-12-07): "a request
+  whose prompt is over 100,000 tokens pays higher prices", five times the base ones (0.50 / 2.50, writes 0.625
+  and 1.00, reads 0.05), and "a request's prompt length counts all of its input tokens, including cache reads
+  and cache writes". The row holds the price up to 100,000 tokens and its note carries the higher one. Not
+  modelled, so a long Haiku 5.5 request is under-counted: on the development machine 17 of 80 Haiku 5.5
+  responses had a prompt over 100,000 tokens, with 39% of the model's prompt tokens.
+* **Fast mode** (`speed: fast`) costs 2x on Opus 5.5 ($8 / $40) and Opus 5 / 4.8 ($10 / $50), and on
+  Fable 5.2 ($16 / $80, read on 2026-12-07). Cache multipliers stack on top. Not modelled; the logs on the
+  development machine contain no fast-mode requests.
 * **US-only inference** (`inference_geo: us`) is 1.1x on every price category, for Claude 4.6 and later
   models (Haiku 4.5 does not support the parameter). **Batch** is 50%. Neither is modelled.
 * **Thinking tokens** are billed as output tokens (adaptive-thinking page), so `output` includes them.
@@ -103,8 +115,8 @@ Ambiguities and how they are handled:
   sooner than" 2026-10-15 for `claude-haiku-4-5-20251001`, 2027-05-28 for Opus 4.8, 2027-06-09 for Fable 5,
   2027-06-30 for Sonnet 5, 2027-07-24 for Opus 5, then September 2027 for Fable 5.1, Sonnet 5.5 and
   Opus 5.5. Only Haiku's is close; its note says to re-check then.
-* Claude Mythos 5 and 5.1 are on the pricing page (same numbers as Fable 5 and 5.1) but are not tabled: they
-  appear in none of the logs on the development machine.
+* Claude Mythos 5, 5.1 and 5.2 are on the pricing page (same numbers as Fable 5, 5.1 and 5.2) but are not
+  tabled: they appear in none of the logs on the development machine.
 * `<synthetic>` is the model name Claude Code writes for locally generated messages; they carry zero
   tokens, so it needs no price.
 
@@ -297,6 +309,34 @@ USD prices, and the real-log figures quoted here (362 of 2,181 Codex sessions, 3
   OpenAI rows in the Standard table are confirmed.
 * The long-context note of `gpt-5.6-terra` and `gpt-5.6-luna` now says that the cache rates double too, as the
   pricing table's long-context cells show; the model pages mention only input and output.
+
+## Rows added on 2026-12-07
+
+`claude-fable-5-2` and `claude-haiku-5-5` were in real Claude Code logs and not in the table, so their spend
+was left out and named in a warning. On the development machine they held 24.5% of the tokens AgentFare read
+that day (10.43B of 42.5B), nearly all of it Fable 5.2; Haiku 5.5 had 6.5M tokens in 80 responses.
+
+What was read that day: the "Model pricing" table of <https://platform.claude.com/docs/en/about-claude/pricing>
+in its Markdown view (the same URL with `.md`), the model overview and the deprecations page.
+
+* Both rows follow the published multipliers: 5-minute writes 1.25x input, 1-hour writes 2x, cache reads
+  0.025x on Fable 5.2 and 0.1x on Haiku 5.5.
+* Both ids are the API id and its alias on the overview page. Bedrock writes them
+  `global.anthropic.claude-fable-5-2` and `anthropic.claude-haiku-5-5`; both are in the alias list.
+* Both are "Active" on the deprecations page, with a retirement "not sooner than" 2027-11-09 (Fable 5.2) and
+  2027-10-07 (Haiku 5.5).
+* Haiku 5.5 has two rows on the page, "for prompts up to 100,000 tokens" and "for prompts over 100,000
+  tokens". The table holds the first (see "Haiku 5.5 is priced by prompt length" above).
+
+The other rows keep their date. The same reading showed two differences that this change leaves alone:
+
+* **`claude-sonnet-5-5` cache reads.** The page now lists them at 0.05x input, $0.10; the row holds $0.20,
+  as read on 2026-09-30. The demo data, the fixtures and the example output of the README use this model, so
+  the row is a change of its own.
+* **Fast mode of Opus 4.8.** The page lists fast mode for Fable 5.2, Opus 5.5 and Opus 5 only; the note of
+  `claude-opus-4-8` still names it.
+
+`agentfare prices --refresh` run that day confirmed the other seven Claude rows.
 
 ## Overriding or adding prices
 

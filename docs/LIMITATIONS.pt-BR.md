@@ -11,7 +11,7 @@ Os números do AgentFare são estimativas. Leia esta lista antes de agir com bas
 * O `advise` compara preços e não verifica o que o seu agente consegue rodar. Por padrão, ele compara as sessões leves e médias de todos os agentes com o `gpt-6.1-sol`, que um agente de outro fornecedor normalmente não consegue rodar. Aponte `router.recommend` para um modelo que o seu próprio agente suporte (veja [Ajustes](CONFIGURATION.pt-BR.md#ajustes)).
 * Os limites padrão são os tercis arredondados de 470 sessões com prompts de uma máquina (Claude Code e Codex CLI). Confira-os contra a sua própria distribuição antes de confiar nos níveis.
 * Threads de subagente dominam a contagem de sessões do Codex. Na máquina em que os padrões foram calibrados, 87% de 2.170 sessões do Codex eram threads de subagente ou de revisão automática que ninguém iniciou. Elas estão nos totais, e você não escolheu o modelo delas.
-* Os preços são um instantâneo de 2026-09-30, e alguns deles expiram em datas nomeadas (veja [Fontes de preços](PRICES.pt-BR.md#fontes-de-preços)).
+* Os preços são um instantâneo: cada linha traz a data em que foi lida, a mais antiga 2026-09-30, e alguns deles expiram em datas nomeadas (veja [Fontes de preços](PRICES.pt-BR.md#fontes-de-preços)).
 
 ## O que não é contado
 
