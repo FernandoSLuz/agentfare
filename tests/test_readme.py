@@ -530,6 +530,33 @@ def test_the_guide_dates_the_prices_by_their_oldest_row() -> None:
     assert oldest in prose and newest in prose, "docs/PRICES.md should say when the prices were read"
 
 
+def test_the_guide_names_every_row_read_after_the_oldest_date() -> None:
+    """The sentence above the price table gives the date of the oldest rows and then, by name, every row read later with
+    its own date, in both languages. A row added or read again without that sentence would leave the guide saying that its
+    price was read on the oldest date."""
+    prices = load_pricing(path=builtin_path())
+    oldest = min(str(price.checked) for price in prices.models.values())
+    later: dict[str, set[str]] = {}
+    for model, price in prices.models.items():
+        if str(price.checked) != oldest:
+            later.setdefault(str(price.checked), set()).add(model)
+    assert later, "every row has the same date again: drop the list of exceptions from the sentence and this test"
+    for page, opening, read_on in (
+        (DOCS / "PRICES.md", "Every price was read ", "read on"),
+        (DOCS / "PRICES.pt-BR.md", "Todos os preços foram lidos ", "lidos em"),
+    ):
+        (sentence,) = [line for line in read(page).splitlines() if line.startswith(opening)]
+        sentence = sentence[: sentence.index(". ")]
+        head, colon, exceptions = sentence.partition(f": {oldest}, ")
+        assert colon, f"{page.name} should give {oldest} as the date of the rows it does not name"
+        named: dict[str, set[str]] = {}
+        position = 0
+        for match in re.finditer(rf"{read_on} (\d{{4}}-\d{{2}}-\d{{2}})", exceptions):
+            named[match.group(1)] = set(re.findall(r"`([^`]+)`", exceptions[position : match.start()]))
+            position = match.end()
+        assert named == later, page.name
+
+
 def test_the_guide_explains_the_unverified_models_and_the_dated_prices() -> None:
     """The prose of the pricing section (not the table, and not a mention elsewhere) names every model without a price and
     every date that a price note carries."""

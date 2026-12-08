@@ -2,11 +2,13 @@
 
 `src/agentfare/data/pricing.yaml` holds USD prices per 1M tokens. Every value was read from the provider's own
 pricing or model page, on the date in the row's `checked` field: **2026-09-30**, except for the two rows added
-on **2026-12-07**, `claude-fable-5-2` and `claude-haiku-5-5` (see "Rows added on 2026-12-07"). A price that could
-not be read there is the literal string `unverified`. No third-party aggregator was used. This file records what
-was read where, and what is ambiguous, so the next refresh can repeat the work. A second full pass on 2026-09-30
-(see "Second pass") re-read every page and changed no price that was already in the table, and an independent
-review pass (see "Review pass") changed no price either.
+on **2026-12-07**, `claude-fable-5-2` and `claude-haiku-5-5` (see "Rows added on 2026-12-07"), and for the four
+OpenAI rows read on **2026-12-08**, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra` and `gpt-6-luna` (see "OpenAI
+rows read on 2026-12-08"). A price that could not be read there is the literal string `unverified`. No
+third-party aggregator was used. This file records what was read where, and what is ambiguous, so the next
+refresh can repeat the work. A second full pass on 2026-09-30 (see "Second pass") re-read every page and changed
+no price that was already in the table, and an independent review pass (see "Review pass") changed no price
+either.
 
 ## The official pages
 
@@ -51,10 +53,12 @@ the 1.25x rule), so `--refresh` would report those rows as changed there.
   providers bill them at the output rate or as part of it; see the per-provider notes).
 * `cached_input`: the cache-read (hit) rate.
 * `cache_write`: the provider's cache-write rate when it publishes one. Anthropic's is the **5-minute**
-  rate. OpenAI publishes one (1.25x input). Google and xAI have none (Google bills cache *storage* per
+  rate. OpenAI published one on 2026-09-30 (1.25x input); on 2026-12-08 its table has two, and the field holds
+  the **30-minute** one, still 1.25x input. Google and xAI have none (Google bills cache *storage* per
   hour, which is not modelled), so the field is left out and the input rate applies.
 * `cache_write_1h`: the **1-hour** cache-write rate. Only Anthropic publishes one (2x input), so only the
   Anthropic rows have it. Where it is missing, 1-hour writes are billed at `cache_write`, then at `input`.
+  OpenAI's 12-hour write (2.5x input) has no column: see "OpenAI rows read on 2026-12-08".
 * The table stores the **base tier**: standard processing, prompts under the long-context threshold, no
   data-residency uplift. Tier rules are recorded in each model's `note` and repeated below.
 * A rule that only has a date (an introductory price, a promotion, a shutdown) has no column: the date is in
@@ -124,11 +128,14 @@ Ambiguities and how they are handled:
 
 | Model id | Input | Cached | Cache write | Output | Where | Status |
 |---|---|---|---|---|---|---|
+| `gpt-6.2-astra` | 8.00 | 0.40 | 10.00 | 40.00 | pricing page, Standard, short context (Markdown view); model page agrees | verified on 2026-12-08 |
+| `gpt-6.2-sol` | 2.00 | 0.10 | 2.50 | 10.00 | pricing page, Standard, short context (Markdown view); model page agrees | verified on 2026-12-08 |
 | `gpt-6.1-sol` | 2.00 | 0.10 | 2.50 | 10.00 | pricing page, Standard, short context; model page agrees | verified, matches seed |
+| `gpt-6.1-terra` | 1.00 | 0.05 | 1.25 | 5.00 | pricing page, Standard, short context (Markdown view); model page agrees | verified on 2026-12-08 |
 | `gpt-6-astra` | 10.00 | 1.00 | 12.50 | 50.00 | pricing page, Standard, short context; model page agrees | verified, matches seed |
-| `gpt-6-luna` | 0.10 | 0.01 | 0.125 | 0.50 | pricing page, Standard, short context; model page agrees | verified |
+| `gpt-6-luna` | 0.10 | 0.01 | 0.125 | 0.50 | pricing page, Standard, short context (Markdown view); model page agrees | verified, read again on 2026-12-08 |
 | `gpt-6-sol` | 2.00 | 0.20 | 2.50 | 10.00 | pricing page, Standard, short context (Markdown view); model page agrees and is the cited `source` | verified, matches seed |
-| `gpt-5.6-sol` | 4.00 | 0.40 | 5.00 | 20.00 | pricing page, Standard, short context (Markdown view) and "Cyber models" table; model page agrees | verified, promotional until 2026-11-21 at least |
+| `gpt-5.6-sol` | 4.00 | 0.40 | 5.00 | 20.00 | pricing page, Standard, short context (Markdown view) and "Cyber models" table; model page agrees | verified on 2026-09-30, promotional until 2026-11-21 at least; the promotion has ended, see "OpenAI rows read on 2026-12-08" |
 | `gpt-5.6-terra` | 2.00 | 0.20 | 2.50 | 12.00 | pricing page, Standard, short context (Markdown view); model page agrees | verified |
 | `gpt-5.6-luna` | 0.20 | 0.02 | 0.25 | 1.20 | pricing page, Standard, short context (Markdown view); model page agrees | verified |
 | `codex-auto-review` | unverified | unverified | | unverified | | unverified |
@@ -151,10 +158,11 @@ Notes:
   promotional pricing is available at least through November 21, 2026"; the model page calls it a 20% cut on
   input and 33% on output, and its comparison table shows GPT-5.5 at $5 input and $30 output. Neither page says
   what the price is afterwards, so the table keeps the current price and its note carries the date. **Re-check
-  the row on 2026-11-21.** The pricing page lists it in the Standard table and again in its "Cyber models"
-  table, next to `gpt-5.6-cyber` (not tabled: it is listed as a Daybreak model and no log on the development
-  machine uses it); both rows give 4.00 / 0.40 / 5.00 / 20.00 and long-context rates of 8.00 / 0.80 / 10.00 /
-  30.00.
+  the row on 2026-11-21.** (Read again on 2026-12-08: the promotion has ended and the row still holds this price,
+  see "OpenAI rows read on 2026-12-08".) On 2026-09-30 the pricing page listed it in the Standard table and again
+  in its "Cyber models" table, next to `gpt-5.6-cyber` (not tabled: it is listed as a Daybreak model and no log on
+  the development machine uses it); both rows gave 4.00 / 0.40 / 5.00 / 20.00 and long-context rates of 8.00 /
+  0.80 / 10.00 / 30.00.
 * **Cache writes of the GPT-5.6 models are published in the pricing table**, not only as a rule: 5.00 for Sol,
   2.50 for Terra and 0.25 for Luna, each 1.25x its input price. Their model pages show no cache-write row but
   state "Cache writes are billed at 1.25x the uncached input token rate", which gives the same numbers.
@@ -338,6 +346,66 @@ The other rows keep their date. The same reading showed two differences that thi
 
 `agentfare prices --refresh` run that day confirmed the other seven Claude rows.
 
+## OpenAI rows read on 2026-12-08
+
+Read that day: the pricing page in both views (<https://developers.openai.com/api/docs/pricing> and its
+Markdown view), the model pages of `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` and
+`gpt-5.6-sol`, the reasoning guide, the prompt caching guide
+(<https://developers.openai.com/api/docs/guides/prompt-caching>), the Codex pricing page and the Codex models
+page (<https://developers.openai.com/codex/models>, which redirects to <https://learn.chatgpt.com/docs/models>).
+
+| Model id | Input | Cached | 30-minute write (`cache_write`) | 12-hour write | Output | What changed |
+|---|---|---|---|---|---|---|
+| `gpt-6.2-astra` | 8.00 | 0.40 | 10.00 | 20.00 | 40.00 | added |
+| `gpt-6.2-sol` | 2.00 | 0.10 | 2.50 | 5.00 | 10.00 | added |
+| `gpt-6.1-terra` | 1.00 | 0.05 | 1.25 | 2.50 | 5.00 | added |
+| `gpt-6-luna` | 0.10 | 0.01 | 0.125 | 0.25 | 0.50 | same price, new `source` and date |
+
+* **Why these rows.** `gpt-6.2-astra` and `gpt-6.1-terra` were in real Codex logs and not in the table (3 and 6
+  sessions on the development machine), so their spend was left out and named in a warning. `gpt-6.2-sol` is in
+  none of those logs. It is tabled because the Codex models page recommends it for "everyday coding" and names it
+  as the replacement of GPT-5.6 Sol: "On December 2, 2026, Codex removed GPT-5.6 Sol and GPT-5.6 Terra from the
+  model picker for most users. Starting December 23, Codex will automatically switch models the next time you
+  send a message in an affected thread" (to GPT-6.2 Sol and GPT-6.1 Terra). How a Codex log spells it was not
+  measured; the page's own command is `codex --model gpt-6.2-sol`, and the logs spell the other two as the
+  pricing page does.
+* **The table has two cache-write columns now**, "30m write" and "12h write", for short and long context. The
+  one cache-write price read on 2026-09-30 is the 30-minute one, still 1.25x input on every row; a 12-hour write
+  costs 2.5x input (prompt caching guide: "cache writes cost 1.25× the standard, uncached input-token rate for
+  the default 30-minute lifetime", and a 12-hour minimum lifetime has "a write rate of 2.5× ordinary input").
+  `cache_write` holds the 30-minute price and the notes of the rows read that day carry the 12-hour one. It is
+  not modelled: Codex logs have one cache-write counter, `cache_write_input_tokens`, and on 2026-12-07 it was 0
+  in every usage record and every token count of the development machine.
+* **The HTML view draws four rows per table** (three on 2026-09-30): `gpt-6.2-astra`, `gpt-6.2-sol`,
+  `gpt-6-astra` and `gpt-6.1-sol` in the Standard table. `gpt-6-luna` is no longer one of them. The first table
+  of the HTML view that shows it is Flex, at half the price, so `prices --refresh` reported the row as changed.
+  The row cites the Markdown view now, like the GPT-5.6 rows, and `--refresh` confirms it. Its price is the one
+  read on 2026-09-30.
+* **Tiers.** "Short context: ≤272K input tokens. Long context: >272K input tokens", at 2x input and cache
+  rates and 1.5x output on every row, as before. Batch is 50%. Flex is 50% and the two GPT-6.2 models do not
+  have it ("We won't be adding Flex to new models"). Fast is 2x. Ultrafast is 6x for `gpt-6-astra` and
+  `gpt-6.1-sol`, and for the GPT-6.2 models it "costs 3 times the Standard rate through February 28, 2027, and 6
+  times the Standard rate starting March 1, 2027". None is modelled.
+* **Cross-checks.** The four model pages show the same input, cached input, cache-write and output prices. The
+  Codex credit table lists GPT-6.2 Astra at 200 / 10 / 1,000 credits, GPT-6.2 Sol at 50 / 2.5 / 250, GPT-6.1
+  Terra at 25 / 1.25 / 125 and GPT-6 Luna at 2.5 / 0.25 / 12.5, again exactly 25 times the USD prices. The
+  reasoning guide still says that reasoning tokens "are billed as output tokens".
+* `agentfare prices --refresh` run that day confirmed every priced OpenAI row but `gpt-5.6-sol`.
+
+The same reading showed one difference that this change leaves alone:
+
+* **The promotion of `gpt-5.6-sol` ended.** The pricing page and the model page list 5.00 / 0.50 / 6.25 / 30.00
+  now, and the Codex pricing page says: "The GPT-5.6 Sol promotion for purchased credits ran at least through
+  November 21, 2026, and has now ended. For past usage, the rates in effect at the time still apply." No page
+  gives the day it ended. The row still holds the promotional 4.00 / 0.40 / 5.00 / 20.00. The table has one
+  price per model, so the list price would reprice the sessions from the promotion too: on the development
+  machine all 100 sessions of this model are from September 2026, and Codex took the model out of its picker
+  on 2026-12-02. Until the row changes, a session from after the promotion is under-counted by 20% on input
+  and cache reads and by a third on output.
+
+The other five OpenAI rows of the Standard table (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-terra` and
+`gpt-5.6-luna`) have the same prices in it as on 2026-09-30. Their rows and dates were not touched.
+
 ## Overriding or adding prices
 
 The built-in table is the file above. To use different prices, add a model the table lacks or price a model
@@ -409,11 +477,12 @@ that is `unverified`, put a full copy in your data directory as `~/.agentfare/pr
 
 1. Re-read the pages above and update the values and the `checked` date.
 2. Update the rows with a date in their note: the three 2027-01-01 Gemini rows, `gpt-5.6-sol` after
-   2026-11-21, `claude-haiku-4-5` after 2026-10-15, `gemini-3.1-flash-lite` before 2027-05-07.
+   2026-11-21 (its promotion has ended: read "OpenAI rows read on 2026-12-08" before changing the row),
+   `claude-haiku-4-5` after 2026-10-15, `gemini-3.1-flash-lite` before 2027-05-07.
 3. Keep every row's `source` a page you read; use `unverified` for anything you could not read.
 4. Run `pytest tests/test_pricing_table.py`; it checks provenance, the number-versus-`unverified`
    rule (an unpriced row holds no number at all), the seeded prices, the GPT-5.6 prices, the published cache
    multipliers (Anthropic 1.25x write, 2x one-hour write and 0.1x read with two exceptions, OpenAI 1.25x
    write, no 1-hour rate elsewhere), the dated notes, the YAML round trip and that the pricing page's Standard
-   table (kept in the test as the Markdown view lists it) confirms every OpenAI row it lists with the same check
-   `prices --refresh` runs.
+   table (kept in the test as the Markdown view listed it on 2026-09-30 and on 2026-12-08) confirms every OpenAI
+   row it lists with the same check `prices --refresh` runs, but for `gpt-5.6-sol` on the later date.
