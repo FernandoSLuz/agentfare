@@ -11,6 +11,7 @@ All notable changes to AgentFare are written here. The format follows [Keep a Ch
 ### Changed
 
 - The README is short, at most 150 lines in each language. Its long sections moved to pages of `docs/` with their text unchanged, and each page has a Brazilian Portuguese twin (`docs/NAME.pt-BR.md`): `GETTING-STARTED.md`, `SCREENSHOTS.md`, `HOW-IT-WORKS.md`, `COMMANDS.md`, `CONFIGURATION.md`, `PRICES.md`, `LIMITATIONS.md` and `FAQ.md`. A link to a section of the README that moved needs the page now: `README.md#privacy`, for example, is `docs/HOW-IT-WORKS.md#privacy`. The README keeps a short form of `#quick-start`, `#limitations` and `#faq-and-troubleshooting`.
+- CI builds the wheel and the sdist and checks what is in them in every job. The 11 tests that do it are skipped where setuptools 77 or newer cannot be imported, and they were skipped in eight of the ten jobs: only the two on Ubuntu with Python 3.11 ran them. Every job installs `setuptools>=77` now, and `CONTRIBUTING.md` says how to run those tests on your machine.
 - Dependabot no longer proposes updates to `constraints-min.txt`. The file pins the oldest supported versions, so a newer version there is a higher floor, which is decided by hand together with `pyproject.toml`.
 
 ### Fixed
