@@ -37,7 +37,9 @@ Every command below runs with `--config tests/fixtures/config.yaml` (the fixture
 USD per 1M tokens, as billed (a table entry that is left out is billed at the input price, and a missing 1-hour
 cache write at the 5-minute cache-write price: that is why the Gemini and OpenAI rows repeat a number). All rows
 are `verified` in `pricing.yaml`, source and date per row in that file (`checked: 2026-09-30`, and 2026-12-08 for
-the three Gemini rows that were read again on that day, at the same prices). The fixtures spend on
+the three Gemini rows that were read again on that day, at the same prices, and for `claude-sonnet-5-5`). The
+prices are the ones in force on the days of the fixtures: cache reads of `claude-sonnet-5-5` went from $0.20 to
+$0.10 on 2026-10-07, and its row keeps $0.20 for the days before under `before`. The fixtures spend on
 `claude-opus-5-5`, `claude-haiku-4-5`, `gpt-6-astra` and `gemini-2.5-pro`; `gpt-6.1-sol` is what `advise` compares with;
 the other rows are the models `run` picks by default (with `claude-opus-5-5` and `gpt-6-astra` as the heavy tier).
 
@@ -46,7 +48,7 @@ the other rows are the models `run` picks by default (with `claude-opus-5-5` and
 |---|---:|---:|---:|---:|---:|---|
 | `claude-haiku-4-5` | $1.00 | $0.10 | $1.25 | $2.00 | $5.00 | 2026-09-30 |
 | `claude-opus-5-5` | $4.00 | $0.20 | $5.00 | $8.00 | $20.00 | 2026-09-30 |
-| `claude-sonnet-5-5` | $2.00 | $0.20 | $2.50 | $4.00 | $10.00 | 2026-09-30 |
+| `claude-sonnet-5-5` | $2.00 | $0.20 | $2.50 | $4.00 | $10.00 | 2026-12-08 (the price until 2026-10-06) |
 | `gemini-2.5-pro` | $1.25 | $0.125 | $1.25 | $1.25 | $10.00 | 2026-09-30 |
 | `gemini-3-flash-preview` | $0.50 | $0.05 | $0.50 | $0.50 | $3.00 | 2026-12-08 |
 | `gemini-3.1-flash-lite` | $0.25 | $0.025 | $0.25 | $0.25 | $1.50 | 2026-12-08 |

@@ -13,7 +13,7 @@ from agentfare.config import DEFAULT_CONFIG
 from agentfare.cost import usage_cost_ucents
 from agentfare.models import Usage
 from agentfare.pricefetch import check_page, extract_text
-from agentfare.pricing import UNVERIFIED, PRICE_FIELDS, builtin_path, dump_pricing, load_pricing, parse_pricing
+from agentfare.pricing import UNVERIFIED, PRICE_FIELDS, PriceTable, builtin_path, dump_pricing, load_pricing, parse_pricing
 
 OFFICIAL_HOSTS = {
     "developers.openai.com",
@@ -128,6 +128,68 @@ def test_claude_haiku_5_5_says_that_a_long_prompt_costs_more(table):
     assert "0.50 in / 0.05 cached / 2.50 out" in note and "0.625 and 1.00" in note
     p = table.models["claude-haiku-5-5"]
     assert (p.input * 5, p.cached_input * 5, p.output * 5, p.cache_write * 5, p.cache_write_1h * 5) == tuple(Decimal(v) for v in ("0.50", "0.05", "2.50", "0.625", "1.00"))
+
+
+# claude-sonnet-5-5 is the first row with a price that changed. The release notes of the Claude Developer Platform
+# (platform.claude.com/docs/en/release-notes/overview, entry "October 7, 2026", read on 2026-12-08) say:
+SONNET_5_5_RELEASE_NOTE = (
+    "We’ve lowered the price of prompt cache reads on Claude Sonnet 5.5 from $0.20 USD to $0.10 USD per million tokens: "
+    "0.05x the base input price instead of 0.1x. Cache writes and all other prices are unchanged."
+)
+# input, cache read, output, 5-minute cache write, 1-hour cache write
+SONNET_5_5_SINCE_2026_10_07 = ("2.0", "0.10", "10.0", "2.5", "4.0")  # the pricing page on 2026-12-08
+SONNET_5_5_UNTIL_2026_10_06 = ("2.0", "0.20", "10.0", "2.5", "4.0")  # the pricing page on 2026-09-30, two days after the model came out
+# The "Model pricing" table of the Anthropic pricing page as its Markdown view listed it on 2026-12-08: the header, the row
+# of the model with the rows above and below it, and the footnote of the cache price, verbatim.
+ANTHROPIC_MODEL_PRICING_2026_12 = """\
+| Model | Base input tokens | 5m cache writes | 1h cache writes | Cache hits and refreshes | Output tokens |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Claude Opus 5.5 | $4 / MTok | $5 / MTok | $8 / MTok | $0.20 / MTok<sup>2</sup> | $20 / MTok |
+| Claude Opus 5 | $5 / MTok | $6.25 / MTok | $10 / MTok | $0.50 / MTok | $25 / MTok |
+| Claude Sonnet 5.5 | $2 / MTok | $2.50 / MTok | $4 / MTok | $0.10 / MTok<sup>2</sup> | $10 / MTok |
+| Claude Sonnet 5 | $2 / MTok<sup>3</sup> | $2.50 / MTok | $4 / MTok | $0.20 / MTok | $10 / MTok<sup>3</sup> |
+| Claude Sonnet 4.6 | $3 / MTok | $3.75 / MTok | $6 / MTok | $0.30 / MTok | $15 / MTok |
+
+*<sup>2 Cache hits and refreshes on Claude Opus 5.5 and Claude Sonnet 5.5 are priced at 0.05x the base input price.</sup>*
+"""
+
+
+def five_prices(p):
+    return p.input, p.cached_input, p.output, p.cache_write, p.cache_write_1h
+
+
+def test_claude_sonnet_5_5_holds_what_it_costs_now_and_what_it_cost_until_2026_10_06(table):
+    """The row is the price of today. What the model cost from its release to 2026-10-06 is kept with the first day of the new
+    price, so a session from before the cut is priced as it was billed (the demo and the fixtures are from September 2026)."""
+    p = table.models["claude-sonnet-5-5"]
+    assert five_prices(p) == tuple(Decimal(v) for v in SONNET_5_5_SINCE_2026_10_07)
+    assert [earlier.until for earlier in p.before] == ["2026-10-07"]
+    assert five_prices(p.at("2026-10-06T23:45:00Z")) == tuple(Decimal(v) for v in SONNET_5_5_UNTIL_2026_10_06)
+    assert p.at("2026-10-07T00:00:00Z") is p and p.at("2026-09-28T00:00:00Z") == p.at("2026-10-06T23:45:00Z")
+    assert p.provider == "anthropic" and p.unverified_fields == () and table.priced("claude-sonnet-5-5") is p
+    assert p.source == "https://platform.claude.com/docs/en/about-claude/pricing" and p.checked == "2026-12-08"
+    assert "2026-10-07" in p.note and "0.20" in p.note  # the note says what changed and when, next to the numbers
+    # the two prices are the two the release note names, and nothing else moved
+    said = [Decimal(v) for v in re.findall(r"\$(\d+\.\d+) USD", SONNET_5_5_RELEASE_NOTE)]
+    assert said == [p.at("2026-10-06T23:45:00Z").cached_input, p.cached_input]
+    changed = {f for f in PRICE_FIELDS if getattr(p, f) != getattr(p.at("2026-10-06T23:45:00Z"), f)}
+    assert changed == {"cached_input"} and "Cache writes and all other prices are unchanged." in SONNET_5_5_RELEASE_NOTE
+
+
+def test_the_pricing_page_of_december_2026_confirms_claude_sonnet_5_5_and_not_its_earlier_price(table):
+    """Read with the check `prices --refresh` runs, which compares the page with the price in force on the day it runs."""
+    page = extract_text(ANTHROPIC_MODEL_PRICING_2026_12, "text/markdown")
+    models = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-sonnet-5"]
+    assert {m: c.status for m, c in check_page(page, table, models).items()} == dict.fromkeys(models, "confirmed")
+    earlier = PriceTable(models={m: p.at("2026-10-06T23:45:00Z") for m, p in table.models.items()}, aliases=table.aliases)
+    was = check_page(page, earlier, models)
+    assert {m: c.status for m, c in was.items()} == {**dict.fromkeys(models, "confirmed"), "claude-sonnet-5-5": "changed"}
+    assert {f.field: f.page for f in was["claude-sonnet-5-5"].fields if not f.found} == {"cached_input": Decimal("0.10")}
+
+
+def test_no_other_row_of_the_packaged_table_has_an_earlier_price(table):
+    """A second row with ``before`` is a price change of its own: it comes with its source, its day and its tests."""
+    assert sorted(m for m, p in table.models.items() if p.before) == ["claude-sonnet-5-5"]
 
 
 @pytest.mark.parametrize("model", sorted(OPENAI_5_6))
@@ -650,8 +712,11 @@ def test_price_columns_are_sane(table):
 
 
 # Anthropic prices cache writes at 1.25x input (5 minutes) or 2x (1 hour) and cache reads at 0.1x input,
-# except these models (platform.claude.com pricing page, "Prompt caching"; claude-fable-5-2 read there on 2026-12-07).
-ANTHROPIC_CACHE_READ_MULTIPLIER = {"claude-fable-5-1": Decimal("0.025"), "claude-fable-5-2": Decimal("0.025"), "claude-opus-5-5": Decimal("0.05")}
+# except these models (platform.claude.com pricing page, "Prompt caching"; claude-fable-5-2 read there on 2026-12-07,
+# claude-sonnet-5-5 on 2026-12-08: 0.05x since 2026-10-07 and the usual 0.1x until then).
+ANTHROPIC_CACHE_READ_MULTIPLIER = {
+    "claude-fable-5-1": Decimal("0.025"), "claude-fable-5-2": Decimal("0.025"), "claude-opus-5-5": Decimal("0.05"), "claude-sonnet-5-5": Decimal("0.05"),
+}
 
 
 def test_anthropic_cache_columns_follow_the_published_multipliers(table):
@@ -662,6 +727,8 @@ def test_anthropic_cache_columns_follow_the_published_multipliers(table):
         assert p.cache_write_1h == p.input * 2, f"{name}: cache_write_1h is not the 1-hour rate (2x input)"
         assert p.cached_input == p.input * ANTHROPIC_CACHE_READ_MULTIPLIER.get(name, Decimal("0.1")), name
         assert p.cached_input < p.cache_write < p.cache_write_1h, name
+    was = anthropic["claude-sonnet-5-5"].at("2026-10-06T23:45:00Z")  # an earlier price follows the multipliers of its time
+    assert (was.cached_input, was.cache_write, was.cache_write_1h) == (was.input * Decimal("0.1"), was.input * Decimal("1.25"), was.input * 2)
 
 
 def test_only_anthropic_has_a_1_hour_cache_write_rate(raw, table):

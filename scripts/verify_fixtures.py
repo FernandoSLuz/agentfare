@@ -25,7 +25,7 @@ import json
 import re
 import sys
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, Iterator
@@ -146,9 +146,25 @@ class _ExactLoader(yaml.SafeLoader):
 _ExactLoader.add_constructor("tag:yaml.org,2002:float", lambda loader, node: Fraction(loader.construct_scalar(node)))
 
 
-def load_prices(path: Path = PRICING) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+CLOCK = "2026-09-30"  # the day the tests freeze the clock on (NOW of tests/test_e2e_fixtures.py); no fixture response is later
+PRICE_KEYS = ("input", "cached_input", "cache_write", "cache_write_1h", "output")
+
+
+def load_prices(path: Path = PRICING, day: str = CLOCK) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """The price table as it stood on ``day`` (UTC), and the aliases.
+
+    A row that keeps what the model cost earlier (``before``, oldest first, each entry with ``until``, the first day of the
+    next price) gets the prices of the entry in force on ``day`` and keeps its source and its date; ``last_day`` is then the
+    last day of that price. An entry is a whole price: the prices of the row are dropped, not merged into it."""
     doc = yaml.load(path.read_text(encoding="utf-8"), Loader=_ExactLoader)
-    return doc["models"], doc.get("aliases") or {}
+    models: dict[str, dict[str, Any]] = {}
+    for model, row in doc["models"].items():
+        then = next((e for e in row.get("before") or [] if day < str(e["until"])), None)
+        if then is not None:
+            last_day = date.fromisoformat(str(then["until"])) - timedelta(days=1)
+            row = {**{k: v for k, v in row.items() if k not in PRICE_KEYS}, **{k: v for k, v in then.items() if k != "until"}, "last_day": last_day}
+        models[model] = row
+    return models, doc.get("aliases") or {}
 
 
 def rate(entry: dict[str, Any], bucket: str) -> Fraction:
@@ -549,7 +565,12 @@ def run_estimates(models: dict[str, Any], most_used: dict[str, str]) -> dict[str
 # =============================================================================================
 def derive() -> dict[str, Any]:
     models, aliases = load_prices()
-    priced = [Priced(s, models, aliases) for s in load_sessions()]
+    found = load_sessions()
+    # One price per model is enough only while every response and the clock are on the same side of every price change.
+    days = sorted({r["when"].date().isoformat() for s in found for r in s.responses})
+    assert days[-1] <= CLOCK, f"a fixture response is dated {days[-1]}, after the clock ({CLOCK})"
+    assert load_prices(day=days[0])[0] == models, f"a price changes between {days[0]} and {CLOCK}: price each response on its day"
+    priced = [Priced(s, models, aliases) for s in found]
     sessions = []
     for p in priced:
         s = p.s
@@ -602,7 +623,7 @@ def derive() -> dict[str, Any]:
     used = sorted({m for x in sessions for m in x["tokens"]} | {m for m in RECOMMEND.values() if m}
                   | {m for by_tier in RUN_MODELS.values() for m in by_tier.values()})
     return {
-        "prices": {m: {k: models[m][k] for k in ("input", "cached_input", "cache_write", "cache_write_1h", "output", "source", "checked") if k in models[m]} for m in used},
+        "prices": {m: {k: models[m][k] for k in (*PRICE_KEYS, "source", "checked", "last_day") if k in models[m]} for m in used},
         "aliases": aliases, "sessions": sessions, "totals": totals, "savings": savings, "run": run_estimates(models, most_used),
     }
 
@@ -651,7 +672,9 @@ def markdown_blocks(data: dict[str, Any]) -> dict[str, str]:
     # ---- prices ------------------------------------------------------------------------------
     rows = []
     for model, p in data["prices"].items():
-        rows.append([f"`{model}`", *(usd(rate(models[model], b)) for b in BUCKETS), str(p["checked"])])
+        # a row checked after its price changed: the table has the price of the days of the fixtures, which the row keeps under `before`
+        checked = f"{p['checked']} (the price until {p['last_day']})" if "last_day" in p else str(p["checked"])
+        rows.append([f"`{model}`", *(usd(rate(models[model], b)) for b in BUCKETS), checked])
     blocks["prices"] = "\n".join(_table(["model", "input", "cache read", "cache write 5m", "cache write 1h", "output", "checked"], "lrrrrrl", rows))
 
     # ---- the responses behind the token counts -----------------------------------------------------

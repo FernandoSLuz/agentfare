@@ -35,6 +35,7 @@ end of a line, so that the pages stay clean for ``git diff --check``.
 
 from __future__ import annotations
 
+import datetime
 import functools
 import json
 import os
@@ -569,6 +570,39 @@ def test_the_guide_explains_the_unverified_models_and_the_dated_prices() -> None
     assert dates, "pricing.yaml no longer has a dated note: drop this check together with the paragraph of docs/PRICES.md"
     for date in sorted(dates):
         assert date in prose, f"pricing.yaml has a note dated {date}; docs/PRICES.md should mention it"
+
+
+def test_the_guide_tells_the_price_change_of_every_row_that_keeps_an_earlier_price() -> None:
+    """The table of the guide shows what a row costs now. A row with ``before`` cost something else on earlier days, and usage of
+    those days is priced at that. The pricing section says so, one paragraph per model, in both languages: the model, the last
+    day of the earlier price and the first of the new one, both prices of every column that changed, and a link to the section
+    that explains ``before``."""
+    prices = load_pricing(path=builtin_path())
+    changed = {model: price for model, price in prices.models.items() if price.before}
+    assert changed, "no row keeps an earlier price any more: drop the paragraph of docs/PRICES.md together with this test"
+    for page, heading, link in (
+        (DOCS / "PRICES.md", "## Pricing sources", "(#a-price-that-changed)"),
+        (DOCS / "PRICES.pt-BR.md", "## Fontes de preços", "(#um-preço-que-mudou)"),
+    ):
+        text = read(page)
+        start = text.index(f"\n{heading}\n")
+        end = text.find("\n## ", start + 1)
+        prose = GENERATED.sub("", text[start : end if end != -1 else len(text)])
+        for model, price in changed.items():
+            told = [line for line in prose.splitlines() if f"`{model}`" in line and link in line]
+            assert len(told) == 1, f"{page.name} should tell the price change of {model} in one paragraph that links to {link[1:-1]}"
+            newer = dict.fromkeys(PRICE_FIELDS) | {field: getattr(price, field) for field in PRICE_FIELDS}
+            for earlier in reversed(price.before):
+                first_day = datetime.date.fromisoformat(earlier.until)
+                for day in (first_day - datetime.timedelta(days=1), first_day):
+                    assert day.isoformat() in told[0], f"{page.name}: the change of {model} on {earlier.until} should give {day}"
+                was = dict.fromkeys(PRICE_FIELDS) | dict(earlier.prices)
+                moved = [field for field in PRICE_FIELDS if was[field] != newer[field]]
+                assert moved, f"{model}: the price until {earlier.until} is the price that followed it"
+                for field in moved:
+                    for value in (was[field], newer[field]):
+                        assert value is not None and f"${price_text(value)} " in told[0], f"{page.name}: {model} {field} {value}"
+                newer = was
 
 
 def test_the_worked_example_is_what_the_cost_engine_says() -> None:

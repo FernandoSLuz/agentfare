@@ -65,10 +65,23 @@ def dec(value: Any) -> Decimal:
     return Decimal(str(value))
 
 
+def price_then(model: str) -> Any:
+    """What ``model`` cost on the days of the demo, read from the raw file: the entry of ``before`` in force then when the row
+    has one (``until`` is the first day of the next price), else the row. The demo ends on the day of ``NOW``, and every day of
+    it has to be on the same side of a change, or one price per model would not do."""
+    row = PRICES[model]
+    first, last = f"{gen.YEAR}-{min(plan.start for plan in PLANS)[:5]}", NOW[:10]  # a plan starts at "MM-DD HH:MM"
+    periods = [*(row.get("before") or []), row]
+    then = {day: next(p for p in periods if p is row or day < str(p["until"])) for day in (first, last)}
+    assert then[first] is then[last], f"the price of {model} changes during the demo"
+    return then[last]
+
+
 def cost_ucents(model: str, tokens: tuple[int, int, int, int, int]) -> int | None:
     """tokens x price, in micro-cents (1 USD = 100 cents = 100,000,000 ucents, a price is USD per million tokens), or None when the
-    model has no verified price. Every token count of the table is even, so every product is a whole number: no rounding."""
-    price = PRICES[model]
+    model has no verified price. The price is the one of the days of the demo (``price_then``). Every token count of the table is
+    even, so every product is a whole number: no rounding."""
+    price = price_then(model)
     if price["input"] == "unverified":
         return None
     inp, read, write, write_1h, out = tokens

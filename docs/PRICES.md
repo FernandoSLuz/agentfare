@@ -4,7 +4,7 @@
 
 ## Pricing sources
 
-Every price was read from the provider's own pricing or model page, in US dollars per million tokens, on the date in the Checked column: 2026-09-30, except for `claude-fable-5-2` and `claude-haiku-5-5`, read on 2026-12-07, and for `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` and the seven Gemini rows that Google's pricing page still lists (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` and `gemini-2.5-flash-lite`), read on 2026-12-08. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, and a few prices carry a date that will change them.
+Every price was read from the provider's own pricing or model page, in US dollars per million tokens, on the date in the Checked column: 2026-09-30, except for `claude-fable-5-2` and `claude-haiku-5-5`, read on 2026-12-07, and for `claude-sonnet-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` and the seven Gemini rows that Google's pricing page still lists (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` and `gemini-2.5-flash-lite`), read on 2026-12-08. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, one row keeps the price it had before a change, and a few prices carry a date that will change them.
 
 <details>
 <summary>The price table, the unverified models and the dated prices</summary>
@@ -24,7 +24,7 @@ A `-` means the provider publishes no separate price, so the input price applies
 | `claude-opus-5` | 5.00 | 0.50 | 25.00 | 6.25 | 10.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-opus-5-5` | 4.00 | 0.20 | 20.00 | 5.00 | 8.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-sonnet-5` | 2.00 | 0.20 | 10.00 | 2.50 | 4.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
-| `claude-sonnet-5-5` | 2.00 | 0.20 | 10.00 | 2.50 | 4.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
+| `claude-sonnet-5-5` | 2.00 | 0.10 | 10.00 | 2.50 | 4.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-08 |
 | `gemini-2.5-flash` | 0.30 | 0.03 | 2.50 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
 | `gemini-2.5-flash-lite` | 0.10 | 0.01 | 0.40 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `gemini-2.5-pro` | 1.25 | 0.125 | 10.00 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
@@ -60,6 +60,8 @@ Three models have no verified price, so their spend is left out of dollar totals
 - `codex-auto-review` is the internal Codex reviewer alias. OpenAI publishes no model page or price for it and does not name the model behind it.
 - `gemini-3-flash` is an id Gemini CLI 0.60.0 uses, which Google's pricing page does not list (it lists `gemini-3-flash-preview`).
 - `gemini-3-pro-preview` was shut down on 2026-03-09 and is no longer on the pricing page.
+
+One price has changed since the table was first read. Cache reads of `claude-sonnet-5-5` cost $0.20 per 1M tokens from the release of the model on 2026-09-28 until 2026-10-06, and $0.10 since 2026-10-07: the release notes of the provider give the day. The row holds $0.10 and keeps $0.20 for the days before ([A price that changed](#a-price-that-changed)). A session from before that day is priced as it was billed, and the sessions of `agentfare demo`, which are from September 2026, are among them.
 
 Some prices carry a date that will change them:
 

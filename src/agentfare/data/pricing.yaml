@@ -117,17 +117,24 @@ models:
     checked: 2026-09-30
     note: cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Thinking tokens are billed as output.
 
-  # claude-sonnet-5-5 | source: https://platform.claude.com/docs/en/about-claude/pricing | checked: 2026-09-30
+  # claude-sonnet-5-5 | source: https://platform.claude.com/docs/en/about-claude/pricing | checked: 2026-12-08
   claude-sonnet-5-5:
     provider: anthropic
     input: 2.0
-    cached_input: 0.20
+    cached_input: 0.10
     output: 10.0
     cache_write: 2.5
     cache_write_1h: 4.0
     source: https://platform.claude.com/docs/en/about-claude/pricing
-    checked: 2026-09-30
-    note: cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Thinking tokens are billed as output.
+    checked: 2026-12-08
+    note: cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Thinking tokens are billed as output. Cache reads cost 0.20 until 2026-10-06 - the release notes date the cut to 0.10 on 2026-10-07 - and usage from before that day keeps 0.20 (before).
+    before:
+      - until: 2026-10-07
+        input: 2.0
+        cached_input: 0.20
+        output: 10.0
+        cache_write: 2.5
+        cache_write_1h: 4.0
 
   # codex-auto-review | source: https://learn.chatgpt.com/docs/sandboxing/auto-review | checked: 2026-09-30
   codex-auto-review:

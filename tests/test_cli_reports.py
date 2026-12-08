@@ -80,7 +80,9 @@ schema: 1
 models:
   claude-opus-5-5:   {provider: anthropic, input: 4.0, cached_input: 0.20, cache_write: 5.0, cache_write_1h: 8.0, output: 20.0}
   claude-haiku-4-5:  {provider: anthropic, input: 1.0, cached_input: 0.10, cache_write: 1.25, cache_write_1h: 2.0, output: 5.0}
-  claude-sonnet-5-5: {provider: anthropic, input: 2.0, cached_input: 0.20, cache_write: 2.5, cache_write_1h: 4.0, output: 10.0}
+  claude-sonnet-5-5:
+    {provider: anthropic, input: 2.0, cached_input: 0.10, cache_write: 2.5, cache_write_1h: 4.0, output: 10.0,
+     before: [{until: 2026-10-07, input: 2.0, cached_input: 0.20, cache_write: 2.5, cache_write_1h: 4.0, output: 10.0}]}
   gpt-6-astra:       {provider: openai, input: 10.0, cached_input: 1.0, cache_write: 12.5, output: 50.0}
   gpt-6.1-sol:       {provider: openai, input: 2.0, cached_input: 0.10, cache_write: 2.5, output: 10.0}
   gemini-2.5-pro:    {provider: google, input: 1.25, cached_input: 0.125, output: 10.0}
@@ -167,6 +169,7 @@ def test_pinned_prices_match_the_built_in_table() -> None:
         if mine.priced:
             fields = ("input", "cached_rate", "cache_write_rate", "output")
             assert [getattr(theirs, f) for f in fields] == [getattr(mine, f) for f in fields], model
+            assert theirs.before == mine.before, model  # the sessions of the hand numbers are from September 2026: an earlier price is theirs
     assert built_in.resolve("claude-haiku-4-5-20251001") == "claude-haiku-4-5"  # the alias the Claude fixture logs
 
 
