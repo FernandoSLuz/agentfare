@@ -131,6 +131,65 @@ class TestPricedRows:
         assert priced_rows(store.sessions(), table, UTC) == []
 
 
+# ``dated`` cost $3.00 in and $15.00 out per 1M tokens until 2026-10-07 and half of that since; ``flat`` never changed.
+CHANGED = {
+    "dated": {"input": "1.5", "output": "7.5", "before": [{"until": "2026-10-07", "input": 3, "output": 15}]},
+    "flat": {"input": 3, "output": 15},
+}
+LAST_OLD, FIRST_NEW = "2026-10-06T23:45:00Z", "2026-10-07T00:00:00Z"  # the two 15-minute slots around the change, in UTC
+MILLION_IN = Usage(input=1_000_000)
+
+
+class TestPricesThatChanged:
+    """Usage is priced at what the model cost in the 15-minute slot it was spent in, not at what it costs today."""
+
+    @pytest.fixture
+    def changed(self, make_table: Callable[..., PriceTable]) -> PriceTable:
+        return make_table(CHANGED, aliases={"dated-latest": "dated"})
+
+    def test_a_session_across_the_day_of_a_change_is_priced_slot_by_slot(self, store: Store, make_record: Make, changed: PriceTable) -> None:
+        slots = {(slot, model): MILLION_IN for slot in (LAST_OLD, FIRST_NEW) for model in ("dated", "flat")}
+        store.upsert_session(make_record("span", started_at="2026-10-06T23:40:00Z", usage={"dated": MILLION_IN + MILLION_IN, "flat": MILLION_IN + MILLION_IN}, slots=slots))
+        rows = priced_rows(store.sessions(), changed, UTC)
+        assert {(r.slot, r.model): r.ucents for r in rows} == {
+            (LAST_OLD, "dated"): 300_000_000,  # $3.00: the price until 2026-10-07
+            (FIRST_NEW, "dated"): 150_000_000,  # $1.50: the row
+            (LAST_OLD, "flat"): 300_000_000,
+            (FIRST_NEW, "flat"): 300_000_000,
+        }
+        assert total_ucents(rows) == 1_050_000_000
+        assert [(g.key, g.ucents) for g in group_rows(rows, lambda r: r.canonical)] == [("flat", 600_000_000), ("dated", 450_000_000)]
+
+    @pytest.mark.parametrize(("started", "ucents"), [("2026-10-06T23:59:59Z", 300_000_000), ("2026-10-07T00:00:00Z", 150_000_000)])
+    def test_a_session_without_slots_is_priced_at_its_start(self, store: Store, make_record: Make, changed: PriceTable, started: str, ucents: int) -> None:
+        store.upsert_session(make_record("s", started_at=started, usage={"dated": MILLION_IN}))
+        [row] = priced_rows(store.sessions(), changed, UTC)
+        assert row.ucents == ucents
+
+    def test_the_change_is_at_midnight_utc_whatever_the_configured_timezone(self, store: Store, make_record: Make, changed: PriceTable) -> None:
+        """In Toronto both slots are the evening of October 6: the local day does not move the price, the UTC day decides."""
+        zone = toronto()
+        late = "2026-10-07T01:00:00Z"  # 21:00 on October 6 in Toronto
+        store.upsert_session(make_record("s", started_at="2026-10-06T23:40:00Z", usage={"dated": MILLION_IN + MILLION_IN}, slots={(LAST_OLD, "dated"): MILLION_IN, (late, "dated"): MILLION_IN}))
+        rows = priced_rows(store.sessions(), changed, zone)
+        assert [(r.slot, r.day, r.ucents) for r in sorted(rows, key=lambda r: r.slot)] == [(LAST_OLD, "2026-10-06", 300_000_000), (late, "2026-10-06", 150_000_000)]
+
+    @pytest.mark.parametrize("logged", ["DATED", "dated-latest", "dated-20260101"])
+    def test_a_model_reached_by_another_spelling_an_alias_or_a_dated_id_is_priced_by_its_slot_too(self, store: Store, make_record: Make, changed: PriceTable, logged: str) -> None:
+        store.upsert_session(make_record("s", started_at="2026-10-06T23:40:00Z", usage={logged: MILLION_IN + MILLION_IN}, slots={(LAST_OLD, logged): MILLION_IN, (FIRST_NEW, logged): MILLION_IN}))
+        rows = priced_rows(store.sessions(), changed, UTC)
+        assert sorted((r.slot, r.canonical, r.ucents) for r in rows) == [(LAST_OLD, "dated", 300_000_000), (FIRST_NEW, "dated", 150_000_000)]
+
+    def test_a_period_shows_its_own_slots_at_their_own_prices(self, store: Store, make_record: Make, make_config: Callable[..., Config], changed: PriceTable) -> None:
+        """The session is cut where the period is cut, and each part keeps the price of its day: the parts add up to the whole."""
+        cfg = make_config(timezone="UTC")
+        store.upsert_session(make_record("span", started_at="2026-10-06T23:40:00Z", usage={"dated": MILLION_IN + MILLION_IN}, slots={(LAST_OLD, "dated"): MILLION_IN, (FIRST_NEW, "dated"): MILLION_IN}))
+        whole = total_ucents(load_rows(cfg, store, changed))
+        until_the_change = total_ucents(load_rows(cfg, store, changed, period=period_for(cfg, until="2026-10-06")))
+        since_the_change = total_ucents(load_rows(cfg, store, changed, period=period_for(cfg, since="2026-10-07")))
+        assert (until_the_change, since_the_change, whole) == (300_000_000, 150_000_000, 450_000_000)
+
+
 class TestGroupRows:
     def test_by_model_orders_by_cost_then_key_and_never_counts_unpriced_tokens_as_money(self, rows: list[Row]) -> None:
         groups = group_rows(rows, lambda r: r.canonical)

@@ -507,6 +507,10 @@ that is `unverified`, put a full copy in your data directory as `~/.agentfare/pr
 
   With that row, `agentfare models` counted 360M more tokens and about $13 more on the development
   machine's logs, and the warning disappeared.
+* **Record a price change** by giving the row the new numbers and listing what the model cost until then under
+  `before`, with `until`, the first day (UTC) of the new price. Usage keeps the price of the day it was spent on;
+  without `before` the whole history is priced at the row's numbers.
+  [docs/PRICES.md](PRICES.md#a-price-that-changed) has the example and the rules.
 * **Until it is priced the CLI warns.** Every command that shows money names each unpriced model, for
   example `codex-auto-review: price is unverified, its spend is not counted (see pricing.yaml)`, and keeps
   it out of the dollar totals. A model with a number for `input` and `output` but `unverified` for
@@ -518,7 +522,8 @@ that is `unverified`, put a full copy in your data directory as `~/.agentfare/pr
 
 ## Refreshing the table
 
-1. Re-read the pages above and update the values and the `checked` date.
+1. Re-read the pages above and update the values and the `checked` date. When a price changed, keep what it was
+   under `before`, with the first day of the new price, so that earlier usage is not repriced.
 2. Update the rows with a date in their note: the three 2027-01-01 Gemini rows, `gpt-5.6-sol` after
    2026-11-21 (its promotion has ended: read "OpenAI rows read on 2026-12-08" before changing the row),
    `claude-haiku-4-5` after 2026-10-15, `gemini-3.1-flash-lite` before 2027-05-07.

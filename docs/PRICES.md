@@ -85,6 +85,38 @@ agentfare prices    # names the file in use on its first line
 
 A copy does not follow later releases, so compare it with the built-in table after an upgrade or delete it to go back to the packaged prices. Give every model `input`, `cached_input` and `output`, each a number or the word `unverified`. A model without an `input` or `output` price is left out of the dollar totals, and a missing `cached_input`, `cache_write` or `cache_write_1h` is billed at the input price (1-hour writes at the 5-minute write price first). [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) shows a full example.
 
+### A price that changed
+
+A row holds what the model costs now. When a provider changes a price, give the row the new numbers and keep what the model cost until then under `before`, with the first day of the new price:
+
+```yaml
+models:
+  example-model:
+    input: 2.0
+    cached_input: 0.10
+    output: 10.0
+    before:
+      - until: 2026-10-07
+        input: 2.0
+        cached_input: 0.20
+        output: 10.0
+```
+
+Here cache reads cost $0.20 per 1M tokens until 2026-10-06 and $0.10 from 2026-10-07 on. Usage is priced at what the model cost in the 15-minute slot it was spent in ([Money is attributed to when it was spent](HOW-IT-WORKS.md#money-is-attributed-to-when-it-was-spent)), so a session from before that day keeps its price and one that runs across it is split at 00:00 UTC. A row without `before` prices all of its history at the numbers it holds. `agentfare prices` lists the earlier prices under the table, and `--json` gives them under `before`.
+
+<details>
+<summary>The rules of <code>before</code>, and the places that have no slot to go by</summary>
+
+- `until` is the first day of the next price, written `YYYY-MM-DD`. Days are UTC, whatever your `timezone` is. Providers publish the day of a change and not the hour, so usage within hours of a change may be priced on the other side of it.
+- An entry is a whole price. It states `input` and `output` as numbers, and a price it leaves out was not published then, so the input price applies, as in a row. Nothing is copied from the row, and `unverified` is not accepted.
+- Several entries go oldest first, at most 20 for a model. A row whose `input` or `output` is `unverified` cannot have one.
+- `advise` decides to switch or to keep on the tokens of the whole session, which have no slot, so the decision uses what the models cost on the day the session started. The money it shows, and `report` shows, is still priced slot by slot.
+- `agentfare run` prices its estimate and its baseline at what the models cost today, also when the history behind the estimate is older than a change.
+- `agentfare models` sets the list price of a model next to the price you effectively paid. The list price is the one the row holds, the newest, also for a period from before a change.
+- `agentfare prices --refresh` compares a page with the price in force today, so a change written ahead of its day is compared with the earlier price until that day. `--write` keeps `before` as it is and dates a confirmed row as before. For a change written ahead of its day that date says the page showed the earlier price: the numbers of the row are on no page yet.
+
+</details>
+
 ### Checking the prices
 
 ```sh

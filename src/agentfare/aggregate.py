@@ -48,7 +48,8 @@ class Period:
 
 
 def priced_rows(sessions: Iterable[StoredSession], table: PriceTable, tz: tzinfo) -> list[Row]:
-    """One row per (session, model, slot), so money lands on the local day and week it was spent, not the session's start.
+    """One row per (session, model, slot), so money lands on the local day and week it was spent, not the session's start,
+    and is priced at what the model cost in that slot (``ModelPrice.at``).
 
     A session without recorded slots counts at its start (``StoredSession.effective_slots``)."""
     rows: list[Row] = []
@@ -66,7 +67,7 @@ def priced_rows(sessions: Iterable[StoredSession], table: PriceTable, tz: tzinfo
             rows.append(
                 Row(
                     session=s, model=model, canonical=canonical, usage=usage,
-                    ucents=usage_cost_ucents(usage, price) if price else None, day=day, week=week, slot=slot,
+                    ucents=usage_cost_ucents(usage, price.at(slot)) if price else None, day=day, week=week, slot=slot,
                 )
             )
     return rows

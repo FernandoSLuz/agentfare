@@ -113,7 +113,9 @@ was made (`models.slot_of`), not one lump at the time the session started. `advi
   look at one of its weeks, instead of turning `light` and being advised a switch because one week of it is small.
 * **The decision to switch belongs to the whole session as well.** The recommended model, the `already cheaper` and `already
   on` checks and the `min_saving_ratio` gate are taken on the session's tokens over its whole life (`Store.whole_usage`, per
-  model), like its tier. Only then are the actual and the recommended cost split by slot and cut to the period. So the weekly
+  model), like its tier. Those tokens have no slot, so when a price changed (`before` in the price file) both sides of the
+  decision use what the models cost on the day the session started. Only then are the actual and the recommended cost
+  split by slot, each slot at the prices of its own day, and cut to the period. So the weekly
   rows add up across periods: the rows of `advise --all` are the rows of `advise --week-of` for each of those weeks, and of
   `report`. The price of this is that a slice can show a saving below zero: a session that ran on an expensive model in
   week 1 and on a model cheaper than the recommended one in week 2 is moved as a whole, and week 2 alone reads "Router" above
@@ -385,7 +387,7 @@ that fired**.
   session is the one `advise` gives it (section 1), and only sessions a person drove (`prompts >= 1`) count,
   because sub-agent threads would drag the median to nothing. Below 5 it is
   `run.default_tokens[tier]`. The panel says which one it used: `median of 7 past claude/light sessions`, or
-  `typical light task (no history yet)`. That budget is priced on the picked model.
+  `typical light task (no history yet)`. That budget is priced on the picked model, at what it costs today.
 * **History is read, never written.** `run` (with or without `--dry-run`) never reads your agent logs and never creates
   the database, so the decision is on screen at once, even on a first run. It opens the existing database read-only for the
   history. Without a database, or with one that holds no session, it uses `run.default_tokens` and says
@@ -706,7 +708,8 @@ own median as soon as you have 5 sessions of that agent and tier.
   heavier tiers (section 6).
 * **Prices are a snapshot** (`src/agentfare/data/pricing.yaml`, sources in `docs/PRICING-SOURCES.md`). Models
   with an unverified price are left out and warned about; long-context surcharges, fast mode, batch and
-  regional pricing are not modelled.
+  regional pricing are not modelled. A row prices all of its history at the numbers it holds, unless it records what the
+  model cost before a change (`before`, [docs/PRICES.md](PRICES.md#a-price-that-changed)).
 * **Weeks are in your configured timezone**, and only fully priced sessions add up in the weekly table, so
   its totals can differ from `agentfare summary` for the same period (which also adds up the priced part of a partly
   priced session). Money is attributed to the 15-minute slot it was spent in, so a session that spans two weeks adds to both.

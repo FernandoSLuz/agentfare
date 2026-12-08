@@ -1109,6 +1109,95 @@ def test_the_header_of_a_period_view_says_what_the_money_is(spanning: dict[str, 
     assert note not in lines(run("sessions", "--week", **spanning))  # the star and its own note say it where it matters
 
 
+# ---- a model whose price changed: usage keeps the price of its day -----------------------------------------
+CHANGED_PRICES = """\
+schema: 1
+models:
+  claude-sonnet-5-5:
+    provider: anthropic
+    input: 2.0
+    cached_input: 0.10
+    cache_write: 2.5
+    cache_write_1h: 4.0
+    output: 10.0
+    before:
+      - until: 2026-10-07
+        input: 2.0
+        cached_input: 0.20
+        cache_write: 2.5
+        cache_write_1h: 4.0
+        output: 10.0
+"""
+LATER = "2026-12-08T12:00:00Z"  # the reports are read two months after the change
+
+
+@pytest.fixture
+def across_a_price_change(hand_config: Callable[..., Path], make_record: Callable[..., SessionRecord]) -> dict[str, Any]:
+    """Cache reads of claude-sonnet-5-5 cost $0.20 per 1M tokens until 2026-10-07 and $0.10 since (CHANGED_PRICES).
+
+    span: 10,000,000 cache reads in the last 15 minutes of October 6 (UTC) = $2.00, and 10,000,000 in the first 15 minutes of
+        October 7 = $1.00; the whole session is $3.00, where today's price alone would make it $2.00
+    old (October 1): 5,000,000 cache reads = $1.00
+    """
+    (Path(os.environ["AGENTFARE_HOME"]) / "pricing.yaml").write_text(CHANGED_PRICES)
+    sonnet, read = "claude-sonnet-5-5", Usage(cache_read=10_000_000)
+    slots = {("2026-10-06T23:45:00Z", sonnet): read, ("2026-10-07T00:00:00Z", sonnet): read}
+    span = make_record("price-change-0001", started_at="2026-10-06T23:45:00Z", wall_seconds=1800, usage={sonnet: read + read}, slots=slots)
+    old = make_record("old-price-000002", started_at="2026-10-01T10:00:00Z", usage={sonnet: Usage(cache_read=5_000_000)})
+    return {**hand(hand_config, [span, old]), "now": LATER}
+
+
+@pytest.mark.parametrize(
+    ("args", "total", "sessions"),
+    [
+        ([], 4 * DOLLAR, 2),
+        (["--until", "2026-10-06"], 3 * DOLLAR, 2),  # everything read at $0.20
+        (["--since", "2026-10-07"], DOLLAR, 1),  # the half of the long session read at $0.10
+        (["--since", "2026-10-06", "--until", "2026-10-07"], 3 * DOLLAR, 1),  # the long session, each half at the price of its day
+    ],
+)
+def test_every_command_prices_usage_at_what_the_model_cost_on_its_day(across_a_price_change: dict[str, Any], args: list[str], total: int, sessions: int) -> None:
+    summary, listing, models = (data(c, *args, **across_a_price_change) for c in COMMANDS)
+    assert summary["total"]["ucents"] == listing["total"]["ucents"] == models["total"]["ucents"] == total
+    assert summary["sessions"] == listing["count"] == models["sessions"] == sessions
+    assert sum(ucents(e) or 0 for e in listing["sessions"]) == sum(ucents(m) or 0 for m in models["models"]) == total
+
+
+def test_the_days_around_a_price_change_show_the_same_tokens_at_two_prices(across_a_price_change: dict[str, Any]) -> None:
+    s = data("summary", "--since", "2026-10-06", **across_a_price_change)
+    assert [(d["day"], d["tokens"]["cache_read"], ucents(d)) for d in s["by_day"]] == [
+        ("2026-10-06", 10_000_000, 2 * DOLLAR), ("2026-10-07", 10_000_000, DOLLAR)]
+    out = lines(run("summary", "--since", "2026-10-06", **across_a_price_change))
+    assert any(line.startswith("2026-10-06 1 ") and " $2.00 " in line for line in out)
+    assert any(line.startswith("2026-10-07 1 ") and " $1.00 " in line for line in out)
+
+
+def test_advise_counts_the_same_money_as_summary_across_a_price_change(across_a_price_change: dict[str, Any]) -> None:
+    advice, summary = data("advise", "--all", **across_a_price_change), data("summary", **across_a_price_change)
+    assert [(w["week"], w["actual"]["ucents"]) for w in advice["weeks"]] == [(w["week"], ucents(w)) for w in summary["by_week"]]
+    assert [(w["week"], w["actual"]["ucents"]) for w in advice["weeks"]] == [("2026-W40", DOLLAR), ("2026-W41", 3 * DOLLAR)]
+    assert advice["total"]["actual"]["ucents"] == summary["total"]["ucents"] == 4 * DOLLAR
+
+
+def test_models_shows_the_list_price_the_row_holds_also_for_a_period_before_the_change(across_a_price_change: dict[str, Any]) -> None:
+    """``models`` sets the list price next to the price effectively paid. What was paid is what the tokens of the period cost
+    ($3.00 per 1M before this change: no cache price then, so the input price; $0.10 since). The list price is the one the row
+    holds, the newest, whatever the period."""
+    table = CHANGED_PRICES.replace("        input: 2.0\n", "        input: 3.0\n").replace("        cached_input: 0.20\n", "").replace("        output: 10.0\n", "        output: 15.0\n")
+    assert (table.count("input: 3.0"), table.count("output: 15.0"), table.count("cached_input")) == (1, 1, 1)
+    (Path(os.environ["AGENTFARE_HOME"]) / "pricing.yaml").write_text(table)
+    for args, paid in ((["--until", "2026-10-06"], 300), (["--since", "2026-10-07"], 10)):
+        [m] = data("models", *args, **across_a_price_change)["models"]
+        assert m["blended_per_mtok"]["cents"] == paid, args
+        assert {k: v["cents"] for k, v in m["list_price_per_mtok"].items()} == {"input": 200, "output": 1000}, args
+
+
+def test_the_time_the_report_is_read_does_not_change_what_was_spent(across_a_price_change: dict[str, Any]) -> None:
+    then = data("summary", **{**across_a_price_change, "now": "2026-10-06T23:50:00Z"})
+    now = data("summary", **across_a_price_change)
+    assert then["total"] == now["total"] and then["by_day"] == now["by_day"]
+
+
 # ---- summary --top ------------------------------------------------------------------------------------------
 @pytest.fixture
 def twelve(hand_config: Callable[..., Path], make_record: Callable[..., SessionRecord]) -> dict[str, Any]:

@@ -477,6 +477,119 @@ class TestWholeSessionDecision:
         assert only(self.view(store, cfg, table)).note == "no verified price"
 
 
+# Per 1M output tokens ``big`` cost $100 until 2026-10-07 and $50 since, and ``small`` $10 until then and $20 since.
+CHANGED = {
+    **PRICES,
+    "big": {**PRICES["big"], "before": [{"until": "2026-10-07", "input": 20, "cached_input": 2, "output": 100, "cache_write": 25}]},
+    "small": {"input": 4, "cached_input": 0.20, "output": 20, "before": [{"until": "2026-10-07", "input": 2, "cached_input": 0.10, "output": 10}]},
+    "mid": {"input": 5, "output": 75},
+}
+LAST_OLD, FIRST_NEW = "2026-10-06T23:45:00Z", "2026-10-07T00:00:00Z"  # the two 15-minute slots around the change, in UTC
+
+
+class TestPricesThatChanged:
+    """A model whose price changed is priced, on both sides of the advice, at what it cost when the tokens were spent."""
+
+    @pytest.fixture
+    def changed(self, make_table: Callable[..., PriceTable]) -> PriceTable:
+        return make_table(CHANGED)
+
+    def view(self, store: Store, cfg: Config, table: PriceTable, since: str | None = None, until: str | None = None) -> list[Advice]:
+        sessions = store.sessions(since=since, until=until)
+        return advise_sessions(sessions, cfg, table, store.whole_usage(s.key for s in sessions if s.clipped))
+
+    def test_what_was_spent_and_what_the_advised_model_would_cost_use_the_prices_of_each_slot(self, cfg: Config, changed: PriceTable, stored: Stored) -> None:
+        s = spread(stored, {(LAST_OLD, "big"): MILLION_OUT, (FIRST_NEW, "big"): MILLION_OUT})
+        a = only(advise_sessions([s], cfg, changed))
+        assert [(x.slot, x.actual_ucents, x.recommended_ucents) for x in a.spend] == [(LAST_OLD, usd("100"), usd("10")), (FIRST_NEW, usd("50"), usd("20"))]
+        assert (a.switch, a.recommended_model, a.actual_ucents, a.recommended_ucents, a.saved_ucents) == (True, "small", usd("150"), usd("30"), usd("120"))
+
+    def test_a_session_before_the_change_is_not_repriced_at_what_the_models_cost_today(self, cfg: Config, changed: PriceTable, stored: Stored) -> None:
+        a = only(advise_sessions([on(stored, "big", started_at="2026-10-06T23:59:59Z")], cfg, changed))
+        assert (a.actual_ucents, a.recommended_ucents) == (usd("100"), usd("10"))
+        a = only(advise_sessions([on(stored, "big", started_at="2026-10-07T00:00:00Z")], cfg, changed))
+        assert (a.actual_ucents, a.recommended_ucents) == (usd("50"), usd("20"))
+
+    def test_a_session_has_one_verdict_in_every_period_taken_at_the_prices_of_the_day_it_started(
+        self, make_config: MakeConfig, make_table: Callable[..., PriceTable], store: Store, make_record: Make
+    ) -> None:
+        """``a`` cost 1.1x what ``b`` costs until the change (under the minimum of 1.2x) and 10x since. A session that started
+        before the change is kept in the view of every period, the one after the change included, where its own slots cost 10x:
+        the verdict does not move with the period. A session that started on the day of the change is switched."""
+        table = make_table({"a": {"input": 1, "output": 100, "before": [{"until": "2026-10-07", "input": 1, "output": 11}]}, "b": {"input": 1, "output": 10}})
+        cfg = make_config(timezone="UTC", router={**ROUTER, "recommend": {"light": "b", "medium": "b", "heavy": "b"}})
+        slots = {(LAST_OLD, "a"): MILLION_OUT, (FIRST_NEW, "a"): MILLION_OUT}
+        store.upsert_session(make_record("span", started_at="2026-10-06T23:40:00Z", usage={"a": MILLION_OUT + MILLION_OUT}, slots=slots, active_seconds=0))
+        for since, until, actual in ((None, None, usd("111")), (None, FIRST_NEW, usd("11")), (FIRST_NEW, None, usd("100"))):
+            a = only(self.view(store, cfg, table, since=since, until=until))
+            assert (a.switch, a.note, a.actual_ucents) == (False, "b is only 1.1x cheaper (minimum 1.2x)", actual), (since, until)
+        store.upsert_session(make_record("after", started_at=FIRST_NEW, usage={"a": MILLION_OUT}, active_seconds=0))
+        after = next(a for a in self.view(store, cfg, table, since=FIRST_NEW) if a.session.session_id == "after")
+        assert (after.switch, after.recommended_model, after.actual_ucents, after.recommended_ucents) == (True, "b", usd("100"), usd("10"))
+
+    def test_the_verdict_prices_the_advised_model_too_at_what_it_cost_on_the_day_the_session_started(
+        self, make_config: MakeConfig, make_table: Callable[..., PriceTable], store: Store, make_record: Make
+    ) -> None:
+        """The other side of the decision. ``b``, the advised model, cost $100 per 1M output tokens until the change and $10
+        since, and ``a`` costs $110 all along: ``a`` was 1.1x of ``b`` (under the minimum of 1.2x) and is 11x now. A session that
+        started before the change is kept in the view of every period; one that started on the day of the change is switched."""
+        table = make_table({"a": {"input": 1, "output": 110}, "b": {"input": 1, "output": 10, "before": [{"until": "2026-10-07", "input": 1, "output": 100}]}})
+        cfg = make_config(timezone="UTC", router={**ROUTER, "recommend": {"light": "b", "medium": "b", "heavy": "b"}})
+        slots = {(LAST_OLD, "a"): MILLION_OUT, (FIRST_NEW, "a"): MILLION_OUT}
+        store.upsert_session(make_record("span", started_at="2026-10-06T23:40:00Z", usage={"a": MILLION_OUT + MILLION_OUT}, slots=slots, active_seconds=0))
+        for since, until, actual in ((None, None, usd("220")), (None, FIRST_NEW, usd("110")), (FIRST_NEW, None, usd("110"))):
+            a = only(self.view(store, cfg, table, since=since, until=until))
+            assert (a.switch, a.note, a.actual_ucents) == (False, "b is only 1.1x cheaper (minimum 1.2x)", actual), (since, until)
+        store.upsert_session(make_record("after", started_at=FIRST_NEW, usage={"a": MILLION_OUT}, active_seconds=0))
+        after = next(a for a in self.view(store, cfg, table, since=FIRST_NEW) if a.session.session_id == "after")
+        assert (after.switch, after.recommended_model, after.actual_ucents, after.recommended_ucents) == (True, "b", usd("110"), usd("10"))
+
+    def test_the_weeks_of_a_session_across_the_change_add_up_to_its_all_time_row(self, cfg: Config, changed: PriceTable, store: Store, make_record: Make) -> None:
+        slots = {(LAST_OLD, "big"): MILLION_OUT, (FIRST_NEW, "big"): MILLION_OUT}
+        store.upsert_session(make_record("span", started_at="2026-10-06T23:40:00Z", usage={"big": MILLION_OUT + MILLION_OUT}, slots=slots, active_seconds=0))
+        whole = only(self.view(store, cfg, changed))
+        parts = [only(self.view(store, cfg, changed, until=FIRST_NEW)), only(self.view(store, cfg, changed, since=FIRST_NEW))]
+        assert [(a.actual_ucents, a.recommended_ucents) for a in parts] == [(usd("100"), usd("10")), (usd("50"), usd("20"))]
+        assert (whole.actual_ucents, whole.recommended_ucents) == (usd("150"), usd("30"))
+        assert all(a.switch and a.recommended_model == "small" for a in [whole, *parts])
+
+    def test_the_model_you_use_most_is_counted_at_what_each_slot_cost(self, run_cfg: Config, changed: PriceTable, make_record: Make, store: Store) -> None:
+        """1M output tokens on ``big`` before the change ($100 then, $50 at today's price) against 1M on ``mid`` ($75)."""
+        store.upsert_session(make_record("a", started_at="2026-10-06T23:40:00Z", usage={"big": MILLION_OUT}, slots={(LAST_OLD, "big"): MILLION_OUT}))
+        store.upsert_session(make_record("b", started_at="2026-10-08T10:00:00Z", usage={"mid": MILLION_OUT}))
+        got = pick(run_cfg, changed, store=store)
+        assert (got.baseline_model, got.baseline_basis) == ("big", "recent")
+
+    def test_without_recent_history_the_model_you_use_most_is_counted_at_what_each_session_cost_when_it_started(
+        self, run_cfg: Config, changed: PriceTable, make_record: Make, store: Store
+    ) -> None:
+        store.upsert_session(make_record("a", started_at="2026-10-06T23:40:00Z", usage={"big": MILLION_OUT}))
+        store.upsert_session(make_record("b", started_at="2026-10-06T10:00:00Z", usage={"mid": MILLION_OUT}))
+        store.upsert_session(make_record("c", agent="codex", started_at="2027-03-01T10:00:00Z", usage={"tiny": MILLION_OUT}))  # the newest: nothing of claude's is recent
+        got = pick(run_cfg, changed, store=store)
+        assert (got.baseline_model, got.baseline_basis) == ("big", "all_time")
+
+    @pytest.mark.parametrize(("now", "estimate", "baseline"), [("2026-10-06T23:59:59Z", "2", "20"), ("2026-10-07T00:00:00Z", "4", "10")])
+    def test_run_estimates_at_what_the_models_cost_now(
+        self, run_cfg: Config, changed: PriceTable, frozen_now: Callable[[str], Any], now: str, estimate: str, baseline: str
+    ) -> None:
+        """Light default: 1M input tokens. ``small`` is $2 until the change and $4 since; ``big``, the baseline, $20 and $10."""
+        frozen_now(now)
+        got = pick(run_cfg, changed, force_model="small")
+        assert (got.est_ucents, got.baseline_model, got.baseline_ucents) == (usd(estimate), "big", usd(baseline))
+
+    def test_the_estimate_from_history_uses_the_tokens_of_the_past_at_the_price_of_now(
+        self, run_cfg: Config, changed: PriceTable, make_record: Make, store: Store, frozen_now: Callable[[str], Any]
+    ) -> None:
+        """Five light sessions before the change, 1M output tokens on ``big`` each: the next one is estimated at $50, not at
+        the $100 each of them cost."""
+        for n in range(5):
+            store.upsert_session(make_record(f"h{n}", started_at=f"2026-10-0{n + 1}T10:00:00Z", prompts=1, active_seconds=0, usage={"big": MILLION_OUT}))
+        frozen_now("2026-12-08T12:00:00Z")
+        got = pick(run_cfg, changed, force_model="big", store=store)
+        assert (got.history_sessions, got.est_ucents, got.baseline_model, got.baseline_ucents) == (5, usd("50"), "big", usd("50"))
+
+
 class TestSavingRatio:
     """A switch is advised only when it is at least ``min_saving_ratio`` times cheaper, in integer arithmetic."""
 

@@ -19,16 +19,28 @@ File format (``src/agentfare/data/pricing.yaml``)::
         source: https://...     # official pricing page
         checked: 2026-09-30     # date the price was verified
         note: free text         # optional
+        before:                 # optional, what the model cost earlier, oldest first
+          - until: 2026-10-07   # the first day (UTC) of the next price
+            input: 2.0          # the whole price of that time, written like the row's:
+            cached_input: 0.20  # a price left out was not published then, it is not copied from the row
+            output: 10.0
+            cache_write: 2.5
+            cache_write_1h: 4.0
     aliases:
       some-dated-id: canonical-id
+
+The prices of a row are the newest ones. When a provider changes a price, the row gets the new numbers and the old ones
+move to ``before`` with the day the new ones started: usage is priced in the 15-minute slot it was spent in
+(:meth:`ModelPrice.at`), so a session from before that day keeps the price it was billed at.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from datetime import date
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from functools import cached_property
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -54,7 +66,16 @@ MAX_PRICE_DIGITS = 100  # the cost code keeps every digit of a price (tests use 
 MIN_PRICE_EXPONENT = -100
 MAX_NUMBER_TEXT = 128
 MAX_NAME_CHARS = 200  # model ids and aliases
+MAX_BEFORE = 20  # earlier prices of one model: a provider changes a price a few times in a model's life
 TEXT_LIMITS = {"provider": 100, "source": 2000, "checked": 40, "note": 5000}
+
+
+@dataclass(frozen=True)
+class EarlierPrice:
+    """What a model cost until a day: the whole price of that time, with nothing taken from the row."""
+
+    until: str  # 'YYYY-MM-DD', the first day (UTC) on which the next price applied
+    prices: tuple[tuple[str, Decimal], ...]  # (price field, USD per 1M tokens), in the order of PRICE_FIELDS; input and output are there
 
 
 @dataclass(frozen=True)
@@ -70,11 +91,29 @@ class ModelPrice:
     checked: str = ""
     note: str = ""
     unverified_fields: tuple[str, ...] = ()
+    before: tuple[EarlierPrice, ...] = ()  # what the model cost earlier, oldest first
 
     @property
     def priced(self) -> bool:
         """True when dollar amounts can be computed (input and output are verified numbers)."""
         return self.input is not None and self.output is not None
+
+    @cached_property
+    def _as_it_was(self) -> tuple[tuple[str, ModelPrice], ...]:
+        """(the day, this row with the prices it had until that day) for every earlier price. Built once: a report asks
+        for the price of every slot it shows."""
+        blank = dict.fromkeys(PRICE_FIELDS)
+        return tuple((e.until, replace(self, before=(), unverified_fields=(), **{**blank, **dict(e.prices)})) for e in self.before)
+
+    def at(self, when: str) -> ModelPrice:
+        """The price in force at ``when``, a UTC time or slot as this package writes them (``2026-10-06T23:45:00Z``).
+
+        A price changes at 00:00 UTC of the day its row names: providers publish the day and not the hour, so usage of the
+        hours around a change may be priced on the other side of it. The price returned has no ``before`` of its own."""
+        for until, price in self._as_it_was:
+            if when < until:  # both are ISO-8601 text in UTC, so the order of the text is the order of time
+                return price
+        return self
 
     @property
     def cached_rate(self) -> Decimal | None:
@@ -223,6 +262,55 @@ def _text(value: Any, where: str, limit: int) -> str:
     return text
 
 
+def _day(value: Any, where: str) -> str:
+    """A calendar day as 'YYYY-MM-DD', from a YAML date or from that text."""
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        try:
+            return date.fromisoformat(value).isoformat()
+        except ValueError:
+            pass
+    raise PricingError(f"{where}: expected a day as YYYY-MM-DD, got {_shown(value)}")
+
+
+def _before(value: Any, name: Any, priced: bool) -> tuple[EarlierPrice, ...]:
+    """The ``before`` list of a model: every entry a day and a whole price (input and output at least, all numbers), the
+    days going forward."""
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise PricingError(f"{name}.before: expected a list of earlier prices, got {_shown(value)}")
+    if len(value) > MAX_BEFORE:
+        raise PricingError(f"{name}.before: {len(value):,} earlier prices, at most {MAX_BEFORE} are kept for a model")
+    if value and not priced:
+        raise PricingError(f"{name}.before: an earlier price needs a row whose input and output prices are verified")
+    out: list[EarlierPrice] = []
+    for n, item in enumerate(value, 1):
+        where = f"{name}.before[{n}]"
+        if not isinstance(item, dict):
+            raise PricingError(f"{where}: expected 'until' and the prices of that time, got {_shown(item)}")
+        for key in item:
+            if not (isinstance(key, str) and key in ("until", *PRICE_FIELDS)):
+                raise PricingError(f"{where}: unknown key {_shown(key)} (expected until, {', '.join(PRICE_FIELDS)})")
+        if "until" not in item:
+            raise PricingError(f"{where}: needs 'until', the first day of the next price (YYYY-MM-DD)")
+        until = _day(item["until"], f"{where}.until")
+        prices: list[tuple[str, Decimal]] = []
+        for f in PRICE_FIELDS:
+            if f in item:
+                number, _ = _num(item[f], f"{where}.{f}")
+                if number is None:
+                    raise PricingError(f"{where}.{f}: an earlier price is a number (leave the key out when no such price was published then)")
+                prices.append((f, number))
+        if not {"input", "output"} <= {f for f, _ in prices}:
+            raise PricingError(f"{where}: an earlier price states its input and output prices, and nothing is taken from the row")
+        if out and until <= out[-1].until:
+            raise PricingError(f"{where}.until: {until} is not after {out[-1].until} (earlier prices are listed oldest first)")
+        out.append(EarlierPrice(until, tuple(prices)))
+    return tuple(out)
+
+
 def parse_pricing(doc: dict[str, Any], path: Path | None = None) -> PriceTable:
     if not isinstance(doc, dict) or not isinstance(doc.get("models"), dict):
         raise PricingError("pricing file needs a top-level 'models' mapping")
@@ -247,6 +335,7 @@ def parse_pricing(doc: dict[str, Any], path: Path | None = None) -> PriceTable:
             checked=_text(entry.get("checked"), f"{name}.checked", TEXT_LIMITS["checked"]),
             note=_text(entry.get("note"), f"{name}.note", TEXT_LIMITS["note"]),
             unverified_fields=tuple(unverified),
+            before=_before(entry.get("before"), name, vals["input"] is not None and vals["output"] is not None),
             **vals,
         )
     raw_aliases = doc.get("aliases") or {}
@@ -372,6 +461,11 @@ def dump_pricing(table: PriceTable, header: str = "") -> str:
             lines.append(f"    checked: {_scalar(p.checked)}")
         if p.note:
             lines.append(f"    note: {_scalar(p.note)}")
+        if p.before:
+            lines.append("    before:")
+            for earlier in p.before:
+                lines.append(f"      - until: {earlier.until}")
+                lines += [f"        {f}: {_fmt(value, False)}" for f, value in earlier.prices]
     if table.aliases:
         lines += ["", "aliases:"]
         for a in sorted(table.aliases):
