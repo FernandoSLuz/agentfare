@@ -1454,6 +1454,28 @@ class TestContinuousIntegration:
         script = "\n".join(s.get("run", "") for s in steps)
         assert script.index("pip install -e '.[dev]'") < script.index("agentfare --help") < script.index("pytest")
 
+    def test_the_workflow_also_runs_once_a_week_and_contributing_says_when(self) -> None:
+        """A release of a dependency can break the suite while nobody pushes, so the workflow also has a `schedule`: one run a
+        week, away from the start of an hour (when GitHub delays or drops scheduled runs), next to `workflow_dispatch`, which runs
+        it by hand. CONTRIBUTING.md names the day and the time, and the limits GitHub sets on a scheduled run."""
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        doc = yaml.safe_load(text)
+        triggers = doc.get(True, doc.get("on"))  # PyYAML reads the key `on` as the boolean True
+        assert "workflow_dispatch" in triggers
+        assert len(triggers["schedule"]) == 1, "one scheduled run"
+        cron = triggers["schedule"][0]["cron"]
+        minute, hour, day_of_month, month, day_of_week = cron.split()
+        assert (day_of_month, month) == ("*", "*") and day_of_week in set("0123456"), "once a week: one day of the week, every week"
+        assert minute.isdigit() and 5 <= int(minute) <= 55, "one minute, away from the start of an hour"
+        assert hour.isdigit() and int(hour) <= 23, "one hour of the day"
+        day = ("Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays")[int(day_of_week)]
+        when = f"{day} at {int(hour):02d}:{int(minute):02d} UTC"
+        assert f'- cron: "{cron}" # {when}' in text, "say in a comment when the cron line runs"
+        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        assert f"once a week, on {when}," in contributing, "CONTRIBUTING.md must name the day and the time of the weekly run"
+        for limit in ("the latest commit of the default branch", "60 days without activity", "gh workflow enable ci.yml", "delay it or drop it"):
+            assert limit in contributing, f"CONTRIBUTING.md must keep this limit of a scheduled run: {limit}"
+
 
 # =====================================================================================================
 # the definition of done

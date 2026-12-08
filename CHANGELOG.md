@@ -4,6 +4,10 @@ All notable changes to AgentFare are written here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- CI runs by itself once a week on `main` (Mondays at 06:17 UTC), and not only on pushes and pull requests, so a release of a dependency that breaks the suite shows within a week. `CONTRIBUTING.md` lists the limits GitHub sets on a scheduled run: only the default branch, turned off after 60 days without activity in a public repository, and delayed or dropped when GitHub's load is high.
+
 ### Changed
 
 - The README is short, at most 150 lines in each language. Its long sections moved to pages of `docs/` with their text unchanged, and each page has a Brazilian Portuguese twin (`docs/NAME.pt-BR.md`): `GETTING-STARTED.md`, `SCREENSHOTS.md`, `HOW-IT-WORKS.md`, `COMMANDS.md`, `CONFIGURATION.md`, `PRICES.md`, `LIMITATIONS.md` and `FAQ.md`. A link to a section of the README that moved needs the page now: `README.md#privacy`, for example, is `docs/HOW-IT-WORKS.md#privacy`. The README keeps a short form of `#quick-start`, `#limitations` and `#faq-and-troubleshooting`.
