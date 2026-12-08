@@ -60,7 +60,7 @@ Break one only with a test that explains why. The reasons are in [docs/ARCHITECT
 
 3. A price you could not read is `unverified` for all three required fields, so the model is left out of dollar totals and named in a warning.
 4. A second spelling of the id (a dated or cloud-vendor name) goes under `aliases:`.
-5. Run `pytest tests/test_pricing_table.py tests/test_core_pricing.py`, then `python tests/test_readme.py --write`, which rebuilds the price table of the README. Record what you read in [docs/PRICING-SOURCES.md](docs/PRICING-SOURCES.md).
+5. Run `pytest tests/test_pricing_table.py tests/test_core_pricing.py`, then `python tests/test_readme.py --write`, which rebuilds the price table of [docs/PRICES.md](docs/PRICES.md). Record what you read in [docs/PRICING-SOURCES.md](docs/PRICING-SOURCES.md).
 
 ## Add a parser
 
@@ -71,20 +71,20 @@ An agent is one module in `src/agentfare/parsers/` with a module-level `PARSER`.
 1. Create `src/agentfare/commands/<name>.py` with a `register(app)` function, and add the module to the import and the registration loop in `cli.py`.
 2. Build a plain dict of integers and strings first, and draw the text from that dict. `--json` prints the dict, so the two cannot disagree. Reuse the helpers in `render.py`: the shared options and `resolve_filters`, `print_table`, `emit_json` and `clean_errors`. Names from the logs go through `render.plain` or `render.clean_text`, an empty view through `render.print_empty`, and a table through `print_table` with `Col`s, which cuts and drops columns on a narrow terminal (see [Tables on a narrow terminal](docs/ARCHITECTURE.md#tables-on-a-narrow-terminal)).
 3. Write tests against the fixtures. `tests/test_no_network.py` finds your command from the app and runs it under a guard that blocks the network, so it is covered without any change.
-4. Show the command in a `sh` block of the README (`tests/test_readme.py` fails for a registered command the README never shows), with an output block if the output is worth showing (the marker format is in the docstring of `tests/test_readme.py`), and run `python tests/test_readme.py --write`. Translate the new text into `README.pt-BR.md`.
+4. Show the command in a `sh` block of [docs/COMMANDS.md](docs/COMMANDS.md) (`tests/test_readme.py` fails for a registered command that the README and its pages never show), with an output block if the output is worth showing (the marker format is in the docstring of `tests/test_readme.py`), and run `python tests/test_readme.py --write`. Translate the new text into `docs/COMMANDS.pt-BR.md`.
 5. Add the command to the module table of [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and an entry to [CHANGELOG.md](CHANGELOG.md). A command that lists things supports `--json`, and a command that only looks (like `doctor`) must never write or open a log file.
 
 ## Keep the docs true
 
-`tests/test_readme.py` runs the output blocks of the README, rebuilds its generated tables (prices, signals, tiers, run rules, config keys), parses every `agentfare` command in the docs and checks the relative links. If you change the output of a command, the price table or a config default, the test fails until you run:
+The README is short, at most 150 lines, and its long sections are pages of `docs/`: `GETTING-STARTED.md`, `SCREENSHOTS.md`, `HOW-IT-WORKS.md`, `COMMANDS.md`, `CONFIGURATION.md`, `PRICES.md`, `LIMITATIONS.md` and `FAQ.md`. `tests/test_readme.py` runs the output blocks of these pages, rebuilds their generated tables (prices, signals, tiers, run rules, config keys), parses every `agentfare` command in the docs and checks the relative links. It also fails when the README grows past 150 lines, when a sentence the README repeats from a page is no longer what the page says, and when a document of `docs/` has no row in the table of the README. If you change the output of a command, the price table or a config default, the test fails until you run:
 
 ```sh
 python tests/test_readme.py --write
 ```
 
-Review the diff it makes to `README.md`. A new config key also needs a line in `CONFIG_TEXT` in the same file.
+Review the diff it makes to the pages. A new config key also needs a line in `CONFIG_TEXT` in the same file.
 
-`README.pt-BR.md` is the Brazilian Portuguese version of the README. `tests/test_readme_pt.py` checks that it has the same headings, and the same code blocks, images and links in the same order. After you change a code block, a generated table or an output block of the English file, copy them across and then translate the prose around them:
+`README.pt-BR.md` is the Brazilian Portuguese version of the README, and each of these pages has a twin, `docs/NAME.pt-BR.md`. `tests/test_readme_pt.py` checks that each Portuguese file has the same headings as its English file, and the same code blocks, images and links in the same order. After you change a code block, a generated table or an output block of the English file, copy them across and then translate the prose around them:
 
 ```sh
 python tests/test_readme_pt.py --write
@@ -110,16 +110,16 @@ Build the release artifacts with `python -m build` in CI (the `package` job of `
 
 The release checklist:
 
-1. Decide the version. It lives in `pyproject.toml` and in `src/agentfare/__init__.py`, and the README says it too (`The version is ...`), in both languages.
+1. Decide the version. It lives in `pyproject.toml` and in `src/agentfare/__init__.py`, and [docs/LIMITATIONS.md](docs/LIMITATIONS.md) says it too (`The version is ...`), in both languages.
 2. Move the entries of `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) under a new heading with the version and the date, start a new empty `Unreleased`, and update the two link definitions at the bottom.
 3. Re-check the prices: `agentfare prices --refresh`, read each `changed?` against the provider's page, edit `pricing.yaml`, then run `python tests/test_readme.py --write` and update [docs/PRICING-SOURCES.md](docs/PRICING-SOURCES.md). Note any price that expires, with its date.
 4. Redraw the images if any output changed (`python scripts/make_assets.py`), and look at them.
 5. Run the whole suite, `scripts/verify_fresh_clone.sh --worktree` and, on Python 3.11, the oldest-dependencies install described under [Dev setup](#dev-setup).
 6. Commit, push and wait for CI: the test matrix on Ubuntu and macOS, the `oldest-dependencies` job and the `package` job.
 7. Tag the commit `vX.Y.Z`, push the tag and write the GitHub release from the changelog entry. Attach the sdist and the wheel that the `package` job built.
-8. From a clean home, run the install commands of the README against the tag, then `agentfare --version`, `agentfare doctor` and `agentfare demo`.
+8. From a clean home, run the install commands of [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md#1-install) against the tag, then `agentfare --version`, `agentfare doctor` and `agentfare demo`.
 
-AgentFare is not on PyPI. If that changes, both README files must say so in the same commit.
+AgentFare is not on PyPI. If that changes, both README files and the pages that say it (`docs/GETTING-STARTED.md` and `docs/LIMITATIONS.md`, with their twins) must say so in the same commit.
 
 ## Pull request checklist
 

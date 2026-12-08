@@ -11,7 +11,7 @@
 # The GIF in the README is not recorded from this script: scripts/make_assets.py draws it from the same demo data.
 #
 # Settings (environment):
-#   DEMO_SET       fixtures (default): the three sessions of tests/fixtures, the sample the README shows
+#   DEMO_SET       fixtures (default): the three sessions of tests/fixtures, the sample docs/COMMANDS.md shows
 #                  demo: the packaged demo data (src/agentfare/demo_data), the story of docs/images/demo.gif
 #   DEMO_PAUSE     seconds to wait after each step (default 2 in a terminal, 0 otherwise)
 #   DEMO_CLEAR     1 clears the screen before each step (the VHS tape sets it), default 0

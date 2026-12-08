@@ -8,7 +8,7 @@ Three layers, from fast to slow:
   folder that is not the source tree.
 * When ``setuptools`` can be imported: the wheel itself is built from a copy of the tree (no network, a second or two),
   its contents and metadata are checked, and it is run from a place that is not the source tree.
-* Only with ``AGENTFARE_TEST_INSTALL=1``: the commands that were verified for the README, run for real in throwaway
+* Only with ``AGENTFARE_TEST_INSTALL=1``: the commands that were verified for docs/GETTING-STARTED.md, run for real in throwaway
   environments (a venv with pip, uv tool, pip install and uninstall). They need the network to fetch the dependencies, so
   they never run by default; the CI-free way to repeat them is ``AGENTFARE_TEST_INSTALL=1 pytest tests/test_install_paths.py``.
 
@@ -22,6 +22,7 @@ import glob
 import importlib
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -301,7 +302,7 @@ def sdist(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 class TestSdist:
     """The CI job ``package`` runs the whole suite from an unpacked sdist, so the sdist must carry every file that a test or a
-    reader opens: the second README, the community files and every image and page the READMEs link to."""
+    reader opens: the second README, the community files and every image and page the READMEs and their pages in docs/ link to."""
 
     def names(self, sdist: Path) -> set[str]:
         with tarfile.open(sdist) as tar:
@@ -312,14 +313,19 @@ class TestSdist:
         at_root = {p.name for p in ROOT.iterdir() if p.is_file() and p.name != ".gitignore"}
         assert sorted(at_root - names) == [], "add them to MANIFEST.in: the unpacked sdist runs the suite and these are read by it"
 
-    def test_it_carries_what_both_readmes_link_to_and_show(self, sdist: Path) -> None:
+    def test_it_carries_what_the_readmes_and_their_pages_link_to_and_show(self, sdist: Path) -> None:
+        """Both READMEs, and every page of docs/ that has a Portuguese twin: the pages the README was split into."""
         names = self.names(sdist)
-        for readme in ("README.md", "README.pt-BR.md"):
-            text = (ROOT / readme).read_text(encoding="utf-8")
+        twins = sorted(p.name for p in (ROOT / "docs").glob("*.pt-BR.md"))
+        pages = ["README.md", "README.pt-BR.md", *(f"docs/{name}" for twin in twins for name in (twin.replace(".pt-BR.md", ".md"), twin))]
+        assert len(pages) >= 18, "the two READMEs and the eight pages of the guide, in both languages"
+        for page in pages:
+            text = (ROOT / page).read_text(encoding="utf-8")
             targets = re.findall(r"\]\(([^)\s]+)", text) + re.findall(r'(?:src|href)="([^"]+)"', text)
             local = {t.split("#", 1)[0].rstrip("/") for t in targets if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", t) and not t.startswith("#")}
-            missing = sorted(t for t in local if t and t not in names and not any(n.startswith(t + "/") for n in names))
-            assert missing == [], f"{readme} links to files the sdist lacks: {missing}"
+            there = {posixpath.normpath(posixpath.join(posixpath.dirname(page), t)) for t in local if t}  # a page links from its own folder
+            missing = sorted(t for t in there if t not in names and not any(n.startswith(t + "/") for n in names))
+            assert missing == [], f"{page} links to files the sdist lacks: {missing}"
 
     def test_it_holds_the_package_data_and_no_build_leftovers(self, sdist: Path) -> None:
         names = self.names(sdist)
@@ -342,7 +348,7 @@ def run(*args: str | Path, env: dict[str, str] | None = None, cwd: Path | None =
 
 @needs_real
 class TestRealInstalls:
-    """Each test is one of the install paths of the README, with the exact commands that were verified.
+    """Each test is one of the install paths of docs/GETTING-STARTED.md, with the exact commands that were verified.
 
     * ``python3 -m venv .venv && .venv/bin/pip install agentfare-X.Y.Z-py3-none-any.whl`` (a clone is installed the same way
       with ``pip install .``, and ``pip install git+https://github.com/FernandoSLuz/agentfare`` builds that wheel itself)

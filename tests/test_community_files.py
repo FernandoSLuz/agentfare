@@ -30,7 +30,12 @@ SECURITY = ROOT / "SECURITY.md"
 CONDUCT = ROOT / "CODE_OF_CONDUCT.md"
 PULL_REQUEST = GITHUB / "PULL_REQUEST_TEMPLATE.md"
 CONTRIBUTING = ROOT / "CONTRIBUTING.md"
-ALL_TEXT = [CHANGELOG, SECURITY, CONDUCT, PULL_REQUEST, CONTRIBUTING, ROOT / "README.md", ROOT / "README.pt-BR.md", *sorted(FORMS.glob("*.yml")), GITHUB / "dependabot.yml"]
+# The pages the README points to: every page of docs/ that has a Portuguese twin, and the twin.
+GUIDE_PAGES = [page for twin in sorted((ROOT / "docs").glob("*.pt-BR.md")) for page in (twin.with_name(twin.name.replace(".pt-BR.md", ".md")), twin)]
+ALL_TEXT = [
+    CHANGELOG, SECURITY, CONDUCT, PULL_REQUEST, CONTRIBUTING, ROOT / "README.md", ROOT / "README.pt-BR.md", *GUIDE_PAGES,
+    *sorted(FORMS.glob("*.yml")), GITHUB / "dependabot.yml",
+]  # fmt: skip
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
@@ -270,6 +275,7 @@ def test_a_link_to_this_repository_points_at_a_file_or_a_heading_that_exists(nam
 
 def test_there_are_repository_links_to_check() -> None:
     assert len(REPO_LINKS) >= 5
+    assert len(GUIDE_PAGES) >= 16, "the eight pages of the guide and their Portuguese twins are read here too"
 
 
 def test_every_markdown_file_here_ends_with_a_newline_and_has_no_trailing_spaces() -> None:

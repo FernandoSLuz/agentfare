@@ -276,7 +276,7 @@ unverified optional price (cached input, cache write): its tokens are billed at 
 
 ## 3. Worked example
 
-These are the three synthetic sessions in `tests/fixtures/` (the ones the README demo uses). Run them yourself:
+These are the three synthetic sessions in `tests/fixtures/` (the ones the [example output](COMMANDS.md#example-output) of the commands uses). Run them yourself:
 
 ```
 AGENTFARE_HOME=$(mktemp -d) AGENTFARE_NOW=2026-09-30T12:00:00Z \

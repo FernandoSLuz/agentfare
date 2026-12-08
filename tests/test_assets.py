@@ -191,7 +191,7 @@ class TestMarkdownLinks:
                     continue
                 pointed += 1
                 assert (md.parent / target.split("#")[0]).is_file(), f"{md.name} points to {target}, which is not there"
-        assert pointed >= 25  # both READMEs show the same images
+        assert pointed >= 25  # the README and its pages show the same images in both languages
 
 
 # ---- the pieces of the script that need no browser ---------------------------------------------------------------------------
