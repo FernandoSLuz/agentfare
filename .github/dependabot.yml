@@ -3,6 +3,11 @@
 # Raising a dependency floor in pyproject.toml is a promise to users, so raise it together with constraints-min.txt
 # (tests/test_packaging.py fails when they disagree). Every action in .github/workflows is pinned to a full commit SHA with
 # its release in a comment, and Dependabot updates both.
+#
+# constraints-min.txt stays out of the pip updates (exclude-paths): it pins the oldest versions AgentFare supports, so a newer
+# version there is not an update but a higher floor, which a person decides and writes in pyproject.toml as well. The option is
+# documented in https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference (read on
+# 2026-12-07): "paths of directories and files that Dependabot should ignore when scanning for manifests and dependencies".
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -15,3 +20,5 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 2
+    exclude-paths:
+      - "constraints-min.txt"

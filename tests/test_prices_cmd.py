@@ -1354,7 +1354,10 @@ def test_the_help_says_private_hosts_are_refused_and_how_to_allow_them() -> None
     flat_help = flat(HELP)
     assert "--allow-private-hosts" in flat_help and "loopback" in flat_help and "link-local" in flat_help and "redirect" in flat_help
     out = CliRunner().invoke(app, ["prices", "--help"], env={"COLUMNS": "100"})
-    assert "--allow-private-hosts" in out.stdout and "refused by default" in flat(out.stdout)
+    # The description of the option is a cell of the options table, and where it wraps depends on the other columns: typer 0.29
+    # added one for the type, and "refused by" became the end of a line. Read the cell with the frame of the table taken away.
+    options = flat(re.sub(r"[│╭╮╰╯─]", " ", out.stdout))
+    assert "--allow-private-hosts" in out.stdout and "refused by default" in options
 
 
 def test_every_source_in_the_packaged_table_is_a_public_host() -> None:

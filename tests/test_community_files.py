@@ -228,6 +228,14 @@ class TestDependabot:
             assert update["schedule"]["interval"] == "weekly", ecosystem
             assert 1 <= update["open-pull-requests-limit"] <= 5, f"{ecosystem}: keep it quiet"
 
+    def test_the_floor_pins_are_left_out_of_the_pip_updates(self) -> None:
+        """constraints-min.txt pins the oldest supported versions. A newer version there is a higher floor, which also changes
+        pyproject.toml and is decided by a person, so Dependabot must not scan the file (it once proposed typer 0.27.2 and click
+        8.5.0 as "updates" to it)."""
+        [pip] = [u for u in load(GITHUB / "dependabot.yml")["updates"] if u["package-ecosystem"] == "pip"]
+        assert pip.get("exclude-paths") == ["constraints-min.txt"]
+        assert (ROOT / pip["directory"].strip("/") / "constraints-min.txt").is_file(), "the excluded path is not the file with the pins"
+
     def test_the_workflow_it_updates_exists(self) -> None:
         assert list((GITHUB / "workflows").glob("*.yml"))
 
