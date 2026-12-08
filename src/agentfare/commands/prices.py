@@ -32,8 +32,9 @@ https, no cookies, at most 5 MB and 60 s per page), turns it into plain text, fi
 model's name and ties each number in it to its label (its column header, its row label or the line above it). Each \
 model ends up as confirmed (every verified price is the number the page labels as that price), changed? (a price \
 differs or is missing: the table value and what the page shows are printed for you to compare), not-found (the name \
-is not on the page, or has no price next to it) or error (the download failed). Numbers the page does not label are \
-compared as a set: they confirm only when they are exactly the table's prices.
+is not on the page, has no price next to it, or is only in the table of another tier such as Batch or Flex) or error \
+(the download failed). Numbers the page does not label are compared as a set: they confirm only when they are exactly \
+the table's prices.
 
 A source on this machine or its network is refused: a host that is loopback (127.0.0.1, ::1, localhost), private \
 (10.x, 172.16-31.x, 192.168.x), link-local (169.254.x) or unspecified (0.0.0.0), or that resolves to one, is not \
@@ -47,10 +48,11 @@ completely, so delete it to go back to the packaged prices.
 
 --refresh cannot verify pages that draw their prices with JavaScript (they come back not-found), a price the page \
 only states as a multiplier ("cache writes cost 1.25x input"), or the tier and long-context rules kept in each \
-model's note: only the first table's standard numbers count, not Batch, Fast or long-context rates. A price counts \
-only when the page ties it to a per-1M or per-1K token unit. A confirmed row means the numbers are on the page under \
-their labels, not that the row is complete. The exit code is 1 when no model could be checked at all (every download \
-failed), otherwise 0."""
+model's note: only the first table's standard numbers count, not Batch, Fast or long-context rates, and a table \
+whose caption opens with the name of another tier (Batch, Flex, Priority, Fast, Ultrafast) is passed over. A price \
+counts only when the page ties it to a per-1M or per-1K token unit. A confirmed row means the numbers are on the page under their labels, \
+not that the row is complete. The exit code is 1 when no model could be checked at all (every download failed), \
+otherwise 0."""
 
 _NAMES = {"input": "input", "cached_input": "cached input", "output": "output", "cache_write": "cache write", "cache_write_1h": "1h cache write"}
 _HEADERS = {"input": "input", "cached_input": "cached", "output": "output", "cache_write": "write", "cache_write_1h": "1h"}

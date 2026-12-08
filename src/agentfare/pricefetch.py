@@ -642,6 +642,16 @@ def _mentions(text: str, table: PriceTable) -> list[_Mention]:
     return kept
 
 
+def _family_rows(text: str, table: PriceTable) -> list[int]:
+    """Where a line opens with the first word of a model id of the table ('claude', 'gpt', 'gemini'...) and goes on as a
+    name: 'Claude Fable 5.2', 'gpt-image-2'. Models the table does not know are found this way too."""
+    families = sorted({re.escape(model.split("-")[0]) for model in table.models}, key=len, reverse=True)
+    if not families:
+        return []
+    pattern = re.compile(rf"^[^\w\n]{{0,{LEAD_CHARS}}}(?P<name>(?:{'|'.join(families)})[ \t\-_]{{1,3}}\w)", re.I | re.M)
+    return [m.start("name") for m in pattern.finditer(text)]
+
+
 # ---- comparing ---------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class FieldCheck:
@@ -662,17 +672,21 @@ class ModelCheck:
 
 @dataclass(frozen=True)
 class _Read:
-    """A page as read: its text, the prices in it (in order of position) and the model names in it."""
+    """A page as read: its text, the prices in it (in order of position), the model names in it, where a line opens with
+    the family name of a model ("Claude ...", "gpt-..."), in the table or not, and the service tier of each table row."""
 
     text: str
     prices: list[Price]
     positions: list[int]
     mentions: list[_Mention]
+    family_rows: list[int]
+    tiers: list[str | None]
 
 
 def _window(read: _Read, index: int) -> list[Price]:
     """Prices after mention ``index``. A table row that already carries prices (bare cells included) is the whole
-    window; otherwise it runs to the next line that starts with another model's name, or WINDOW_CHARS."""
+    window; otherwise it runs to the next line that starts with another model's name (one the table knows, or the priced
+    table row of one it does not), or WINDOW_CHARS."""
     me = read.mentions[index]
     row_end = read.text.find("\n", me.end)
     row_end = len(read.text) if row_end < 0 else row_end
@@ -682,14 +696,39 @@ def _window(read: _Read, index: int) -> list[Price]:
     end = min(len(read.text), me.end + WINDOW_CHARS)
     if first == len(read.prices) or read.positions[first] >= end:
         return []
+    own: set[int] = set()
     for n in range(index + 1, len(read.mentions)):
         other = read.mentions[n]
         if other.start >= end:
             break
-        if other.model != me.model and other.leads:
+        if other.model == me.model:
+            own.add(other.start)
+        elif other.leads:
             end = other.start
             break
+    end = _before_a_foreign_row(read, own, me.end, first, end)
     return [p for p in read.prices[first : min(bisect_left(read.positions, end), first + WINDOW_PRICES)] if not p.bare]
+
+
+def _before_a_foreign_row(read: _Read, own: set[int], start: int, first: int, end: int) -> int:
+    """``end``, or the place before it where the prices after a name reach a table row of a model the table does not know:
+    a row that carries prices and opens with a family name ("Claude ...") that is not the name being read (``own`` holds
+    where that name comes again). Such a row is the other model's, the way a row that opens with a known model's name is."""
+    for k in range(bisect_right(read.family_rows, start), len(read.family_rows)):
+        row = read.family_rows[k]
+        if row >= end:
+            break
+        if row in own:
+            continue
+        row_end = read.text.find("\n", row, row + MAX_ROW_CHARS + 1)
+        if row_end < 0:
+            if len(read.text) - row > MAX_ROW_CHARS:  # longer than any table row
+                continue
+            row_end = len(read.text)
+        price = bisect_left(read.positions, row, first)
+        if price < len(read.positions) and read.positions[price] < row_end and read.text.find("|", row, row_end) >= 0:
+            return row
+    return end
 
 
 def _block(window: list[Price]) -> list[Price]:
@@ -701,6 +740,27 @@ def _block(window: list[Price]) -> list[Price]:
         if p.field is not None and first_line.setdefault(p.field, p.line) != p.line:
             return window[:n]
     return window
+
+
+_SERVICE_TIER = re.compile(r"[^\w\n]*(batch|flex|priority|fast|ultrafast)\b", re.I)
+_STANDARD = re.compile(r"\bstandard\b", re.I)
+
+
+def _table_tiers(lines: list[str]) -> list[str | None]:
+    """For each line that is a table row, the service tier its table's caption names ("Batch", "### Flex pricing data"),
+    else None. The caption is the nearest line above the rows that is not a row itself, and it names a tier only when it
+    is short (a sentence names nothing), opens with the tier's name ("Our fast model" is a description) and does not say
+    "Standard" as well. A page says the tier of a table there and nowhere else: its columns are still Input and Output."""
+    tiers: list[str | None] = []
+    caption: str | None = None
+    for line in lines:
+        if len(line) <= MAX_ROW_CHARS and "|" in line:
+            tiers.append(caption)
+            continue
+        named = None if len(line) > LABEL_LINE_CHARS or _STANDARD.search(line) else _SERVICE_TIER.match(line)
+        caption = named[1] if named else None
+        tiers.append(None)
+    return tiers
 
 
 def _said(block: list[Price]) -> dict[str, Price]:
@@ -734,8 +794,12 @@ def _check_model(read: _Read, price: ModelPrice) -> ModelCheck:
     if not own:
         return ModelCheck(price.model, NOT_FOUND, "not named on this page (it may go by another name there, or the page draws its content with JavaScript)")
     wanted = {f: v for f in PRICE_FIELDS if (v := getattr(price, f)) is not None}
-    blocks = [block for i in own[:MAX_MENTIONS] if (block := _block(_window(read, i)))]
+    priced = [(block, read.tiers[block[0].line]) for i in own[:MAX_MENTIONS] if (block := _block(_window(read, i)))]
+    blocks = [block for block, tier in priced if tier is None]  # a Batch or Flex table is not the model's standard price
     if not blocks:
+        if priced:
+            tiers = ", ".join(dict.fromkeys(tier for _, tier in priced if tier))
+            return ModelCheck(price.model, NOT_FOUND, f"named on this page only in the table of another tier ({tiers}): its standard price is not shown there")
         return ModelCheck(price.model, NOT_FOUND, "named on this page, but no price is shown next to it")
     said = [_said(block) for block in blocks]
     labelled = [n for n, s in enumerate(said) if s]
@@ -760,7 +824,7 @@ def _check_model(read: _Read, price: ModelPrice) -> ModelCheck:
 def check_page(text: str, table: PriceTable, models: Iterable[str]) -> dict[str, ModelCheck]:
     """Compare ``models`` (ids in ``table``) with the plain text of a pricing page."""
     prices = find_prices(text)
-    read = _Read(text, prices, [p.pos for p in prices], _mentions(text, table))
+    read = _Read(text, prices, [p.pos for p in prices], _mentions(text, table), _family_rows(text, table), _table_tiers(text.split("\n")))
     return {m: _check_model(read, table.models[m]) for m in models}
 
 

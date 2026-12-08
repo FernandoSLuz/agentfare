@@ -1628,6 +1628,185 @@ def test_a_model_named_with_no_price_of_its_own_does_not_take_the_next_models() 
     assert (got["alpha-1"].status, got["beta-2"].status) == ("not_found", "confirmed")
 
 
+# ---- a row or a table that is not the model's --------------------------------------------------------------------
+ANTHROPIC_2026_12 = (  # platform.claude.com/docs/en/about-claude/pricing as text on 2026-12-07, icons dropped: the menu names the models, the table prices them
+    "Models\n"
+    "Models overview\n"
+    "Claude Fable 5.2\n"
+    "Claude Opus 5.5\n"
+    "Claude Sonnet 5.5\n"
+    "Claude Haiku 5.5\n"
+    "Specialized models\n"
+    "Legacy models\n"
+    "Guides\n"
+    "Choosing a model Optimizing for cost and intelligence Upgrade between model versions\n"
+    "Lifecycle and reference\n"
+    "Model IDs and versioning Model deprecations Model cards Pricing API credits for subscribers\n"
+    "System prompts\n"
+    "Console\n"
+    "Models & pricing Lifecycle and reference\n"
+    "Pricing\n"
+    "Copy page\n"
+    "Learn about Anthropic’s pricing structure for models and features\n"
+    "Copy page\n"
+    "This page provides detailed pricing information for Anthropic’s models and features. All prices are in USD.\n"
+    "For the most current pricing information, see the Claude pricing page.\n"
+    "Model pricing\n"
+    "The following table shows pricing for all Claude models:\n"
+    "Model | Base tokens | Prompt caching\n"
+    "Name | Input | Output | 5m writes | 1h writes | Hits and refreshes\n"
+    "Claude Fable 5.2 For demanding reasoning and long-horizon agentic work | $8 / MTok | $40 / MTok | $10 / MTok | $16 / MTok | $0.20 / MTok\n"
+    "Claude Opus 5.5 For long-running agentic coding and knowledge work | $4 / MTok | $20 / MTok | $5 / MTok | $8 / MTok | $0.20 / MTok\n"
+    "Claude Sonnet 5.5 The best combination of speed and intelligence | $2 / MTok | $10 / MTok | $2.50 / MTok | $4 / MTok | $0.10 / MTok\n"
+    "Claude Haiku 5.5 For high-volume, latency-sensitive tasks such as classification, extraction, and routing"
+    " | $0.10 / MTok for prompts up to 100,000 tokens | $0.50 / MTok | $0.125 / MTok | $0.20 / MTok | $0.01 / MTok\n"
+    "$0.50 / MTok for prompts over 100,000 tokens | $2.50 / MTok | $0.625 / MTok | $1 / MTok | $0.05 / MTok\n"
+)
+
+
+def claude_rows(sonnet_cache_read: Any) -> Any:
+    """A table that knows two of the four models of ANTHROPIC_2026_12, the way the built-in one did when the page gained the other two."""
+    return parse_pricing({"models": {
+        "claude-opus-5-5": {"input": 4, "cached_input": 0.2, "output": 20, "cache_write": 5, "cache_write_1h": 8},
+        "claude-sonnet-5-5": {"input": 2, "cached_input": sonnet_cache_read, "output": 10, "cache_write": 2.5, "cache_write_1h": 4},
+    }})
+
+
+def test_a_name_in_a_menu_does_not_take_the_row_of_a_model_the_table_does_not_know() -> None:
+    """The menu says "Claude Sonnet 5.5" and then "Claude Haiku 5.5", which this table does not know, so nothing ended the
+    search for prices before the first row of the table: the one of Claude Fable 5.2, unknown too. Its $8, $40, $10 and $16
+    were reported as what the page shows for Sonnet 5.5."""
+    got = pricefetch.check_page(ANTHROPIC_2026_12, claude_rows(0.2), ["claude-opus-5-5", "claude-sonnet-5-5"])
+    assert got["claude-opus-5-5"].status == "confirmed"
+    sonnet = got["claude-sonnet-5-5"]
+    assert sonnet.status == "changed" and sonnet.nearby == tuple(Decimal(n) for n in ("2", "10", "2.50", "4", "0.10"))
+    assert [c.field for c in sonnet.fields if not c.found] == ["cached_input"]  # the one price that the page really changed
+    assert found_fields(sonnet)["cached_input"] == (False, Decimal("0.10"))
+    assert pricefetch.check_page(ANTHROPIC_2026_12, claude_rows(0.1), ["claude-sonnet-5-5"])["claude-sonnet-5-5"].status == "confirmed"
+
+
+def test_a_priced_row_that_opens_with_another_name_of_the_family_ends_the_search() -> None:
+    table = parse_pricing({"models": {"alpha-1": {"input": 2, "output": 10}}})
+    row_of_alpha_9 = "Per 1M tokens\nAlpha 1\nMenu\nModel | Input | Output\nAlpha 9 The new one | $8 | $40\n"
+    assert pricefetch.check_page(row_of_alpha_9, table, ["alpha-1"])["alpha-1"].status == "not_found"
+    both_rows = row_of_alpha_9 + "Alpha 1 The old one | $2 | $10\n"
+    assert pricefetch.check_page(both_rows, table, ["alpha-1"])["alpha-1"].status == "confirmed"
+    two_rows_of_its_own = "Per 1M tokens\nalpha-1\nModel | Input\nAlpha 1 | $2\nModel | Output\nAlpha 1 | $10\n"  # its own name ends nothing
+    assert pricefetch.check_page(two_rows_of_its_own, table, ["alpha-1"])["alpha-1"].status == "confirmed"
+
+
+def test_rows_that_open_with_a_label_or_with_nothing_still_belong_to_the_name_above_them() -> None:
+    labels = "Per 1M tokens\nalpha-1\nPricing\nInput price | Free of charge | $2\nStandard | Not available | $7 per 1,000 requests\nOutput price | Free of charge | $10\n"
+    assert status_of(labels, input=2, output=10).status == "confirmed"
+    tiers_as_rows = "Per 1M tokens\nalpha-1\nTier | Input | Output\nStandard | $2 | $10\nBatch | $1 | $5\n"
+    assert status_of(tiers_as_rows, input=2, output=10).status == "confirmed"
+    no_first_cell = "Per 1M tokens\nalpha-1\n| Input | Output |\n| $2 | $10 |\n"
+    assert status_of(no_first_cell, input=2, output=10).status == "confirmed"
+    prose = "Per 1M tokens\nalpha-1\nAlpha 2 is the newer model.\nInput | $2\nOutput | $10\n"  # a sentence about a sibling is not its row
+    assert status_of(prose, input=2, output=10).status == "confirmed"
+    priced_prose = "Per 1M tokens\nalpha-1\nAlpha 2 costs $3 more per request.\nInput | $2\nOutput | $10\n"  # nor is one with a price in it
+    assert status_of(priced_prose, input=2, output=10).status == "confirmed"
+
+
+OPENAI_HTML_2026_12 = (  # developers.openai.com/api/docs/pricing as text on 2026-12-08: without JavaScript each table draws four rows
+    "Prices per 1M tokens.\n"
+    "Standard Batch Flex (beta)* Fast Ultrafast\n"
+    "Standard\n"
+    "| Prompt caching\n"
+    "Model | Input | Output | Cached input | 30m write | 12h write\n"
+    "gpt-6.2-astra | $8.00 | $40.00 | $0.40 | $10.00 | $20.00\n"
+    "gpt-6.2-sol | $2.00 | $10.00 | $0.10 | $2.50 | $5.00\n"
+    "gpt-6-astra | $10.00 | $50.00 | $1.00 | $12.50 | $25.00\n"
+    "gpt-6.1-sol | $2.00 | $10.00 | $0.10 | $2.50 | $5.00\n"
+    "All models\n"
+    "Batch\n"
+    "| Prompt caching\n"
+    "Model | Input | Output | Cached input | 30m write | 12h write\n"
+    "gpt-6.2-astra | $4.00 | $20.00 | $0.20 | $5.00 | $10.00\n"
+    "gpt-6.2-sol | $1.00 | $5.00 | $0.05 | $1.25 | $2.50\n"
+    "gpt-6-astra | $5.00 | $25.00 | $0.50 | $6.25 | $12.50\n"
+    "gpt-6.1-sol | $1.00 | $5.00 | $0.05 | $1.25 | $2.50\n"
+    "All models\n"
+    "Flex\n"
+    "| Prompt caching\n"
+    "Model | Input | Output | Cached input | 30m write | 12h write\n"
+    "gpt-6-astra | $5.00 | $25.00 | $0.50 | $6.25 | $12.50\n"
+    "gpt-6.1-sol | $1.00 | $5.00 | $0.05 | $1.25 | $2.50\n"
+    "gpt-6.1-terra | $0.50 | $2.50 | $0.025 | $0.625 | $1.25\n"
+    "gpt-6-luna | $0.05 | $0.25 | $0.005 | $0.0625 | $0.125\n"
+    "All models\n"
+)
+
+
+def test_a_model_shown_only_in_the_table_of_another_tier_is_not_found_instead_of_changed() -> None:
+    """gpt-6-luna is not one of the four rows that the Standard table draws, and the first table that shows it is Flex, at
+    half the price: its $0.05 and $0.25 were reported as what the page shows for the standard price."""
+    table = parse_pricing({"models": {
+        "gpt-6.1-sol": {"input": 2, "cached_input": 0.1, "output": 10, "cache_write": 2.5},
+        "gpt-6-luna": {"input": 0.1, "cached_input": 0.01, "output": 0.5, "cache_write": 0.125},
+    }})
+    got = pricefetch.check_page(OPENAI_HTML_2026_12, table, ["gpt-6.1-sol", "gpt-6-luna"])
+    assert got["gpt-6.1-sol"].status == "confirmed"  # its first table is Standard
+    luna = got["gpt-6-luna"]
+    assert luna.status == "not_found" and luna.fields == () and luna.nearby == ()
+    assert luna.detail == "named on this page only in the table of another tier (Flex): its standard price is not shown there"
+    flex_prices = parse_pricing({"models": {"gpt-6-luna": {"input": 0.05, "cached_input": 0.005, "output": 0.25, "cache_write": 0.0625}}})
+    assert pricefetch.check_page(OPENAI_HTML_2026_12, flex_prices, ["gpt-6-luna"])["gpt-6-luna"].status == "not_found"  # the Flex numbers confirm nothing
+
+
+@pytest.mark.parametrize(
+    ("caption", "expected"),
+    [
+        ("Batch", "not_found"),
+        ("### Flex pricing data", "not_found"),  # the Markdown view of the same page
+        ("Priority processing", "not_found"),
+        ("Fast mode", "not_found"),
+        ("Ultrafast", "not_found"),
+        ("Standard", "confirmed"),
+        ("Batch and Standard", "confirmed"),  # says Standard too: not passed over
+        ("Text tokens", "confirmed"),
+        ("Under 200K tokens", "confirmed"),  # a prompt size is not a service tier
+        ("Our fast, cheap model", "confirmed"),  # a description that happens to use the word: a caption opens with the tier
+        ("Batch API requests cost half as much as the same requests do here.", "confirmed"),  # a sentence is not a caption
+    ],
+)
+def test_a_table_is_another_tiers_only_when_its_caption_says_so(caption: str, expected: str) -> None:
+    page = f"Per 1M tokens\n{caption}\nModel | Input | Output\nalpha-1 | $2 | $10\n"
+    assert status_of(page, input=2, output=10).status == expected
+
+
+def test_the_caption_of_a_long_table_reaches_its_last_row() -> None:
+    rows = "".join(f"beta-{n} | $1 | $5\n" for n in range(pricefetch.HEADER_LINES + 20))
+    got = status_of(f"Per 1M tokens\nFlex\nModel | Input | Output\n{rows}alpha-1 | $1 | $5\n", input=2, output=10)
+    assert got.status == "not_found" and "another tier (Flex)" in got.detail
+
+
+def test_prices_outside_a_table_are_not_passed_over_for_the_line_above_them() -> None:
+    """Outside a table each price carries its own label, which already says the tier: the caption rule is for tables,
+    whose columns say Input and Output whatever the tier."""
+    labels_above = "Per 1M tokens\nalpha-1\nBatch input\n$1\nInput\n$2\nOutput\n$10\n"
+    assert status_of(labels_above, input=2, output=10).status == "confirmed"
+
+
+def test_the_help_and_the_guide_name_the_tiers_whose_tables_are_passed_over() -> None:
+    from agentfare.commands.prices import HELP
+
+    tiers = "(Batch, Flex, Priority, Fast, Ultrafast)"
+    assert all(pricefetch._SERVICE_TIER.fullmatch(tier) for tier in tiers.strip("()").split(", "))
+    assert pricefetch._SERVICE_TIER.pattern.count("|") == 4, "a tier joined or left the pattern: name it in the help and in docs/PRICES.md"
+    docs = Path(__file__).parent.parent / "docs"
+    for text in (flat(HELP), (docs / "PRICES.md").read_text(encoding="utf-8"), (docs / "PRICES.pt-BR.md").read_text(encoding="utf-8")):
+        assert tiers in text
+    assert "is only in the table of another tier" in flat(HELP)
+
+
+def test_the_caption_of_a_table_of_labelled_rows_counts_too() -> None:
+    batch_only = "Alpha One\nalpha-1\nBatch\n| Free Tier | Paid Tier, per 1M tokens in USD\nInput price | Not available | $1\nOutput price | Not available | $5\n"
+    got = status_of(batch_only, input=1, output=5)
+    assert got.status == "not_found" and "another tier (Batch)" in got.detail
+    assert status_of(label_rows(), input=1.5, cached_input=0.15, output=9).status == "confirmed"  # Standard first, then Batch: as before
+
+
 # ---- bytes that are not clean UTF-8 -------------------------------------------------------------------------------
 def test_pages_in_other_encodings_or_with_broken_bytes_are_still_read(home: Path, site: Site) -> None:
     def row(name: str) -> str:
