@@ -300,6 +300,14 @@ def sdist(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_with_setuptools(tmp_path_factory, "sdist")
 
 
+GIT_OWN = frozenset({".git", ".gitignore"})  # git's own entries at the root of a checkout, never part of an sdist
+
+
+def files_at_the_root(root: Path) -> set[str]:
+    """The names of the files at the root of a tree, without what belongs to git itself (``GIT_OWN``)."""
+    return {p.name for p in root.iterdir() if p.is_file() and p.name not in GIT_OWN}
+
+
 class TestSdist:
     """The CI job ``package`` runs the whole suite from an unpacked sdist, so the sdist must carry every file that a test or a
     reader opens: the second README, the community files and every image and page the READMEs and their pages in docs/ link to."""
@@ -310,8 +318,21 @@ class TestSdist:
 
     def test_it_carries_every_file_at_the_root_of_the_tree(self, sdist: Path) -> None:
         names = self.names(sdist)
-        at_root = {p.name for p in ROOT.iterdir() if p.is_file() and p.name != ".gitignore"}
-        assert sorted(at_root - names) == [], "add them to MANIFEST.in: the unpacked sdist runs the suite and these are read by it"
+        assert sorted(files_at_the_root(ROOT) - names) == [], "add them to MANIFEST.in: the unpacked sdist runs the suite and these are read by it"
+
+    @pytest.mark.parametrize("git_entry", ["a folder, as in a clone", "a file, as in a git worktree", "none, as in an unpacked sdist"])
+    def test_what_belongs_to_git_is_not_a_file_of_the_tree(self, tmp_path: Path, git_entry: str) -> None:
+        """In a clone ``.git`` is a folder; in a git worktree (and in a submodule) it is a one-line file that names the real
+        one. Either way it is git's own, like ``.gitignore``: no sdist carries it, so the test above must not ask for it. Every
+        other file at the root is still asked for, dotfiles included."""
+        for name in ("README.md", "pyproject.toml", ".gitignore", ".hidden-but-part-of-the-tree"):
+            (tmp_path / name).write_text("x\n", encoding="utf-8")
+        (tmp_path / "docs").mkdir()
+        if git_entry.startswith("a folder"):
+            (tmp_path / ".git").mkdir()
+        elif git_entry.startswith("a file"):
+            (tmp_path / ".git").write_text("gitdir: /somewhere/else/.git/worktrees/copy\n", encoding="utf-8")
+        assert files_at_the_root(tmp_path) == {"README.md", "pyproject.toml", ".hidden-but-part-of-the-tree"}
 
     def test_it_carries_what_the_readmes_and_their_pages_link_to_and_show(self, sdist: Path) -> None:
         """Both READMEs, and every page of docs/ that has a Portuguese twin: the pages the README was split into."""

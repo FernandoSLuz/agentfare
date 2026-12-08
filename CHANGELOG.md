@@ -11,6 +11,7 @@ All notable changes to AgentFare are written here. The format follows [Keep a Ch
 
 ### Fixed
 
+- The test suite passes inside a git worktree. There `.git` is a file and not a folder, and the test that asks the sdist for every file at the root of the tree took it for one of them. It now leaves out what belongs to git itself (`.git` and `.gitignore`) and asks for every other file as before.
 - The test suite passes again with the dependencies pip resolves today (typer 0.29.3 and rich 15.0.0 on 2026-12-07). One test depended on where typer wraps the description of an option in `--help`, which moved when typer 0.29.0 added a type column. Another depended on click's sentence for an option that does not exist, which click 8.4.0 reworded and which typer 0.24 and 0.25 show as click writes it. AgentFare itself is unchanged, and so are the dependency floors.
 
 ## [0.1.0] - 2026-09-30
