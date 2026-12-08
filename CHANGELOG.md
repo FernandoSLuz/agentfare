@@ -15,6 +15,7 @@ All notable changes to AgentFare are written here. The format follows [Keep a Ch
 
 ### Fixed
 
+- CI builds the wheel and the sdist and checks what is in them in every job. The 11 tests that do it are skipped where setuptools 77 or newer cannot be imported, and they were skipped in eight of the ten jobs: only the two on Ubuntu with Python 3.11 ran them. Every job installs `setuptools>=77` now, and `CONTRIBUTING.md` says how to run those tests on your machine.
 - The test suite passes inside a git worktree. There `.git` is a file and not a folder, and the test that asks the sdist for every file at the root of the tree took it for one of them. It now leaves out what belongs to git itself (`.git` and `.gitignore`) and asks for every other file as before.
 - The test suite passes again with the dependencies pip resolves today (typer 0.29.3 and rich 15.0.0 on 2026-12-07). One test depended on where typer wraps the description of an option in `--help`, which moved when typer 0.29.0 added a type column. Another depended on click's sentence for an option that does not exist, which click 8.4.0 reworded and which typer 0.24 and 0.25 show as click writes it. AgentFare itself is unchanged, and so are the dependency floors.
 

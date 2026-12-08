@@ -119,6 +119,24 @@ class TestWorkflow:
         assert "pip install -c constraints-min.txt -e '.[dev]'" in script
         assert script.index("constraints-min.txt") < script.index("pytest")
 
+    def test_every_job_that_runs_the_suite_installs_the_build_backend_first(self) -> None:
+        """tests/test_install_paths.py builds the wheel and the sdist with the build backend of pyproject.toml and skips those tests
+        where it cannot be imported. `pip install -e '.[dev]'` builds in an environment of its own and leaves no setuptools
+        behind, so every job that runs the suite installs it by name, at the floor the build asks for. CONTRIBUTING.md tells a
+        contributor the same."""
+        requires = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]["requires"]
+        assert requires == ["setuptools>=77"]
+        install = f"pip install '{requires[0]}'"
+        suites = 0
+        for name, job in workflow()["jobs"].items():
+            script = "\n".join(str(step.get("run", "")) for step in job["steps"])
+            if re.search(r"^\s*pytest\s*$", script, re.M):
+                suites += 1
+                assert install in script, f"{name}: without {requires[0]} the wheel and sdist tests are skipped"
+                assert script.index(install) < script.rindex("pytest"), name
+        assert suites == 3, "the three jobs: the matrix, the oldest dependencies and the unpacked sdist"
+        assert f"`{install}`" in (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+
     def test_the_yaml_is_valid_and_quotes_the_python_versions(self) -> None:
         doc = workflow()
         assert {"test", "oldest-dependencies"} <= set(doc["jobs"])

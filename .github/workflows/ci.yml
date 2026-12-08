@@ -7,6 +7,11 @@
 # To update one, look the new tag up the same way and change the SHA and the comment together.
 # Python 3.11 is the floor (pyproject.toml requires-python); 3.14 is what the author develops on.
 #
+# Every job installs setuptools next to the package. tests/test_install_paths.py builds the wheel and the sdist with it and
+# skips those 11 tests where setuptools cannot be imported or is older than 77, and `pip install -e '.[dev]'` does not put
+# it in the environment. On 2026-12-08, on main at 9d2da30, eight of the ten jobs ended with "19 skipped" and only the two
+# jobs on Ubuntu with Python 3.11 ran those tests ("8 skipped").
+#
 # Besides pushes and pull requests, the workflow runs once a week on the default branch (`schedule` below), because the suite
 # can break while nobody pushes: CI was green on 2026-10-29, and at its next run, on 2026-12-07, 9 of the 10 jobs failed with
 # a typer released in between (CHANGELOG.md).
@@ -54,6 +59,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e '.[dev]'
+          pip install 'setuptools>=77'
       - name: agentfare --help
         run: agentfare --help
       - name: pytest
@@ -76,6 +82,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -c constraints-min.txt -e '.[dev]'
+          pip install 'setuptools>=77'
       - name: Versions in use
         run: pip freeze | grep -iE '^(typer|rich|pyyaml|jinja2|click|markupsafe)=='
       - name: agentfare --help
@@ -105,5 +112,6 @@ jobs:
           tar -xzf dist/agentfare-*.tar.gz -C "$RUNNER_TEMP/sdist"
           cd "$RUNNER_TEMP/sdist"/agentfare-*
           python -m pip install -e '.[dev]'
+          python -m pip install 'setuptools>=77'
           agentfare --help
           pytest
