@@ -592,6 +592,7 @@ def test_the_guide_tells_the_price_change_of_every_row_that_keeps_an_earlier_pri
             told = [line for line in prose.splitlines() if f"`{model}`" in line and link in line]
             assert len(told) == 1, f"{page.name} should tell the price change of {model} in one paragraph that links to {link[1:-1]}"
             newer = dict.fromkeys(PRICE_FIELDS) | {field: getattr(price, field) for field in PRICE_FIELDS}
+            amounts: set[str] = set()
             for earlier in reversed(price.before):
                 first_day = datetime.date.fromisoformat(earlier.until)
                 for day in (first_day - datetime.timedelta(days=1), first_day):
@@ -601,8 +602,11 @@ def test_the_guide_tells_the_price_change_of_every_row_that_keeps_an_earlier_pri
                 assert moved, f"{model}: the price until {earlier.until} is the price that followed it"
                 for field in moved:
                     for value in (was[field], newer[field]):
-                        assert value is not None and f"${price_text(value)} " in told[0], f"{page.name}: {model} {field} {value}"
+                        assert value is not None, f"{model} {field}"
+                        amounts.add(f"${price_text(value)}")
                 newer = was
+            # the paragraph gives no amount but the prices that changed: a price it says twice cannot become a third number in one place
+            assert set(re.findall(r"\$\d+(?:\.\d+)?", told[0])) == amounts, f"{page.name}: the paragraph of {model} gives {amounts}"
 
 
 def test_the_worked_example_is_what_the_cost_engine_says() -> None:

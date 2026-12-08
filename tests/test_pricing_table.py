@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import datetime
 import re
 from decimal import Decimal
+from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
@@ -185,6 +187,31 @@ def test_the_pricing_page_of_december_2026_confirms_claude_sonnet_5_5_and_not_it
     was = check_page(page, earlier, models)
     assert {m: c.status for m, c in was.items()} == {**dict.fromkeys(models, "confirmed"), "claude-sonnet-5-5": "changed"}
     assert {f.field: f.page for f in was["claude-sonnet-5-5"].fields if not f.found} == {"cached_input": Decimal("0.10")}
+
+
+def test_the_sources_document_shows_the_anthropic_rows_and_the_change_of_claude_sonnet_5_5(table):
+    """docs/PRICING-SOURCES.md is where a reader checks a row against what was read. Its Anthropic table gives the five prices
+    each row holds, and for the row whose price changed it quotes the release note and says until when the earlier price
+    applied."""
+    text = (Path(__file__).resolve().parent.parent / "docs" / "PRICING-SOURCES.md").read_text(encoding="utf-8")
+    start = text.index("| Model id | Input | Output | 5m write (`cache_write`) | 1h write (`cache_write_1h`) | Cache read | Status |")
+    rows = {}
+    for line in text[start:].splitlines()[2:]:
+        if not line.startswith("|"):
+            break
+        model, *cells = (cell.strip() for cell in line.strip("|").split("|"))
+        rows[model.strip("`")] = cells
+    assert sorted(rows) == sorted(m for m, p in table.models.items() if p.provider == "anthropic")
+    for model, (*prices, status) in rows.items():
+        p = table.models[model]
+        assert [Decimal(v) for v in prices] == [p.input, p.output, p.cache_write, p.cache_write_1h, p.cached_input], model
+        assert status.startswith("verified"), model
+    sonnet = table.models["claude-sonnet-5-5"]
+    (earlier,) = sonnet.before
+    last_day = (datetime.date.fromisoformat(earlier.until) - datetime.timedelta(days=1)).isoformat()
+    status = rows["claude-sonnet-5-5"][-1]
+    assert f"verified on {sonnet.checked}" in status and f"{dict(earlier.prices)['cached_input']} until {last_day}" in status
+    assert SONNET_5_5_RELEASE_NOTE.replace("\u2019", "'") in " ".join(text.split())  # the page writes the apostrophe as U+2019
 
 
 def test_no_other_row_of_the_packaged_table_has_an_earlier_price(table):
