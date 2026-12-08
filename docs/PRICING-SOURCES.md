@@ -4,8 +4,9 @@
 pricing or model page, on the date in the row's `checked` field: **2026-09-30**, except for the two rows added
 on **2026-12-07**, `claude-fable-5-2` and `claude-haiku-5-5` (see "Rows added on 2026-12-07"), and for the four
 OpenAI rows read on **2026-12-08**, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra` and `gpt-6-luna` (see "OpenAI
-rows read on 2026-12-08"). A price that could not be read there is the literal string `unverified`. No
-third-party aggregator was used. This file records what was read where, and what is ambiguous, so the next
+rows read on 2026-12-08"), and for the seven Gemini rows read again that day (see "Gemini rows read again on
+2026-12-08"). A price that could not be read there is the literal string `unverified`. No third-party aggregator
+was used. This file records what was read where, and what is ambiguous, so the next
 refresh can repeat the work. A second full pass on 2026-09-30 (see "Second pass") re-read every page and changed
 no price that was already in the table, and an independent review pass (see "Review pass") changed no price
 either.
@@ -25,6 +26,7 @@ either.
 | | <https://developers.openai.com/codex/pricing> (answers HTTP 308 to <https://learn.chatgpt.com/docs/pricing>) | Codex credit rates, used only as a cross-check of the GPT-5.6 prices, and the statement that Codex credit billing has no cache-write charge |
 | | <https://learn.chatgpt.com/docs/sandboxing/auto-review> (`https://developers.openai.com/codex/auto-review` answers HTTP 308 to it), <https://developers.openai.com/codex/config-reference>, <https://developers.openai.com/codex/models> | what the `codex-auto-review` alias is |
 | Google | <https://ai.google.dev/gemini-api/docs/pricing> | all Gemini prices (Standard tier, paid) |
+| | <https://aistudio.google.com/docs/pricing.md> | the same page in its Markdown view, at the address its redirects end at: the `source` of the rows read on 2026-12-08 |
 | | <https://ai.google.dev/gemini-api/docs/models>, <https://ai.google.dev/gemini-api/docs/deprecations> | which ids are current, which were shut down, announced shutdown dates |
 | | <https://ai.google.dev/gemini-api/docs/thinking> | thinking tokens are part of the output price |
 | xAI | <https://docs.x.ai/developers/models/grok-4.7> (the page and its Markdown view `.md`) | Grok 4.7 prices and the 200k tier |
@@ -194,8 +196,9 @@ Notes:
 
 ## Google (Gemini)
 
-Source for every row: <https://ai.google.dev/gemini-api/docs/pricing>, "Standard" tables, paid tier, per 1M
-tokens. The ids are the ones in the installed Gemini CLI 0.60.0 bundle (`packages/core/src/config/models.ts`:
+Source for every row on 2026-09-30: <https://ai.google.dev/gemini-api/docs/pricing>, "Standard" tables, paid
+tier, per 1M tokens. Seven rows were read again on 2026-12-08, in the Markdown view of the page (see "Gemini rows
+read again on 2026-12-08"). The ids are the ones in the installed Gemini CLI 0.60.0 bundle (`packages/core/src/config/models.ts`:
 `gemini-3.5-flash`, `gemini-3-flash`, `gemini-3.1-pro-preview`, `gemini-3.1-pro-preview-customtools`,
 `gemini-3-pro-preview`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-2.5-pro`,
 `gemini-2.5-flash`) plus the newer Flash models the pricing page lists as current.
@@ -406,6 +409,46 @@ The same reading showed one difference that this change leaves alone:
 The other five OpenAI rows of the Standard table (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-terra` and
 `gpt-5.6-luna`) have the same prices in it as on 2026-09-30. Their rows and dates were not touched.
 
+## Gemini rows read again on 2026-12-08
+
+On that day `prices --refresh` reported all thirteen Google rows as `not-found`. The page they cite,
+<https://ai.google.dev/gemini-api/docs/pricing>, draws its tables with JavaScript: what it answers with holds
+one line of visible text, the title of the page, and no model name.
+
+The page has a Markdown view. `https://ai.google.dev/gemini-api/docs/pricing.md.txt` answers HTTP 301 to
+`https://aistudio.google.com/docs/pricing.md.txt`, and that one HTTP 301 to
+<https://aistudio.google.com/docs/pricing.md>, which is served as `text/markdown`. It is written in Markdoc: a
+table is a list between `{% table %}` and `{% /table %}`, one item for each cell and a line of dashes between the
+rows; the Standard, Batch, Flex and Priority tables of a model are tabs (`{% tab title="Batch" %}`); and each
+section opens with a heading that carries its id (`## Gemini 3.8 Flash TTS  {% id="gemini-3.8-flash-tts" %}`).
+`prices --refresh` reads that view since then: a table row by row, the title of a tab as the caption of its table
+and a heading as its id.
+
+Seven rows have a section on the page, and the Standard tab of each shows the price the table already had:
+
+| Model id | Input | Cached | Output | What the cell also says |
+|---|---|---|---|---|
+| `gemini-3.8-flash` | 0.75 | 0.075 | 3.75 | "through December 31, 2026", then 1.50 / 0.15 / 7.50 "starting January 1, 2027" |
+| `gemini-3.6-flash` | 0.75 | 0.075 | 3.75 | the same two dates and prices |
+| `gemini-3.5-flash-lite` | 0.30 | 0.03 | 2.50 | |
+| `gemini-3.1-pro-preview` | 2.00 | 0.20 | 12.00 | "prompts <= 200k tokens"; above that 4.00 / 0.40 / 18.00 |
+| `gemini-3.1-flash-lite` | 0.25 | 0.025 | 1.50 | text, image and video; audio input 0.50 (cached 0.05) |
+| `gemini-3-flash-preview` | 0.50 | 0.05 | 3.00 | text, image and video; audio input 1.00 (cached 0.10) |
+| `gemini-2.5-flash-lite` | 0.10 | 0.01 | 0.40 | text, image and video; audio input 0.30 (cached 0.03) |
+
+No price changed. These seven rows now cite the Markdown view and carry the date 2026-12-08.
+
+The other six Google rows have no section on the page: `gemini-3.7-flash`, `gemini-3.5-flash`, `gemini-2.5-pro`
+and `gemini-2.5-flash`, whose prices were read there on 2026-09-30, and `gemini-3-flash` and
+`gemini-3-pro-preview`, which were `unverified` already. Nothing was read for them, so each keeps the price, the
+page and the date of its last reading, and `prices --refresh` reports them as `not-found`.
+
+What the check still cannot tell in that view: where a sentence or a table cell of another section names a model,
+or a longer name that opens with a model's name ("Gemini 3.1 Flash Lite Image"), the prices that follow are read
+as that model's. On 2026-12-08 that happens after the sections of `gemini-3.1-flash-lite` and `gemini-3.8-flash`
+and changes nothing: the check takes the first place that shows every price of the row, and that is the row's own
+section.
+
 ## Overriding or adding prices
 
 The built-in table is the file above. To use different prices, add a model the table lacks or price a model
@@ -485,4 +528,7 @@ that is `unverified`, put a full copy in your data directory as `~/.agentfare/pr
    multipliers (Anthropic 1.25x write, 2x one-hour write and 0.1x read with two exceptions, OpenAI 1.25x
    write, no 1-hour rate elsewhere), the dated notes, the YAML round trip and that the pricing page's Standard
    table (kept in the test as the Markdown view listed it on 2026-09-30 and on 2026-12-08) confirms every OpenAI
-   row it lists with the same check `prices --refresh` runs, but for `gpt-5.6-sol` on the later date.
+   row it lists with the same check `prices --refresh` runs, but for `gpt-5.6-sol` on the later date. The same
+   check reads the Standard tab of the seven Gemini sections (kept in the test as the Markdown view of Google's
+   page showed them on 2026-12-08): it confirms the seven Google rows the page lists and finds none of the other
+   six.

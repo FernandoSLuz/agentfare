@@ -4,7 +4,7 @@
 
 ## Pricing sources
 
-Every price was read from the provider's own pricing or model page, in US dollars per million tokens, on the date in the Checked column: 2026-09-30, except for `claude-fable-5-2` and `claude-haiku-5-5`, read on 2026-12-07, and for `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra` and `gpt-6-luna`, read on 2026-12-08. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, and a few prices carry a date that will change them.
+Every price was read from the provider's own pricing or model page, in US dollars per million tokens, on the date in the Checked column: 2026-09-30, except for `claude-fable-5-2` and `claude-haiku-5-5`, read on 2026-12-07, and for `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` and the seven Gemini rows that Google's pricing page still lists (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` and `gemini-2.5-flash-lite`), read on 2026-12-08. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, and a few prices carry a date that will change them.
 
 <details>
 <summary>The price table, the unverified models and the dated prices</summary>
@@ -26,18 +26,18 @@ A `-` means the provider publishes no separate price, so the input price applies
 | `claude-sonnet-5` | 2.00 | 0.20 | 10.00 | 2.50 | 4.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `claude-sonnet-5-5` | 2.00 | 0.20 | 10.00 | 2.50 | 4.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-09-30 |
 | `gemini-2.5-flash` | 0.30 | 0.03 | 2.50 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
-| `gemini-2.5-flash-lite` | 0.10 | 0.01 | 0.40 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
+| `gemini-2.5-flash-lite` | 0.10 | 0.01 | 0.40 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `gemini-2.5-pro` | 1.25 | 0.125 | 10.00 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
 | `gemini-3-flash` | unverified | unverified | unverified | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
-| `gemini-3-flash-preview` | 0.50 | 0.05 | 3.00 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
+| `gemini-3-flash-preview` | 0.50 | 0.05 | 3.00 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `gemini-3-pro-preview` | unverified | unverified | unverified | - | - | <https://ai.google.dev/gemini-api/docs/deprecations> | 2026-09-30 |
-| `gemini-3.1-flash-lite` | 0.25 | 0.025 | 1.50 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
-| `gemini-3.1-pro-preview` | 2.00 | 0.20 | 12.00 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
+| `gemini-3.1-flash-lite` | 0.25 | 0.025 | 1.50 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
+| `gemini-3.1-pro-preview` | 2.00 | 0.20 | 12.00 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `gemini-3.5-flash` | 1.50 | 0.15 | 9.00 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
-| `gemini-3.5-flash-lite` | 0.30 | 0.03 | 2.50 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
-| `gemini-3.6-flash` | 0.75 | 0.075 | 3.75 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
+| `gemini-3.5-flash-lite` | 0.30 | 0.03 | 2.50 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
+| `gemini-3.6-flash` | 0.75 | 0.075 | 3.75 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `gemini-3.7-flash` | 0.75 | 0.075 | 3.75 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
-| `gemini-3.8-flash` | 0.75 | 0.075 | 3.75 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
+| `gemini-3.8-flash` | 0.75 | 0.075 | 3.75 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `codex-auto-review` | unverified | unverified | unverified | - | - | <https://learn.chatgpt.com/docs/sandboxing/auto-review> | 2026-09-30 |
 | `gpt-5.6-luna` | 0.20 | 0.02 | 1.20 | 0.25 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-09-30 |
 | `gpt-5.6-sol` | 4.00 | 0.40 | 20.00 | 5.00 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-09-30 |
@@ -96,7 +96,7 @@ This is the only command that uses the network. It downloads each model's source
 <details>
 <summary>How the check works and what it cannot verify</summary>
 
-It downloads the source page of each model once (no cookies, at most 5 MB and 60 seconds per page), turns it into text, finds the first table that shows the model's name and ties each number to its label. Each model ends up as `confirmed`, `changed?` (a price differs or is missing, and both values are printed), `not-found` or `error`. Add `--unverified` to check only the unverified rows. A source whose host is loopback, private, link-local or unspecified, or resolves to one, is refused with an error (a redirect to one too) unless you pass `--allow-private-hosts`; the packaged table names public hosts only.
+It downloads the source page of each model once (no cookies, at most 5 MB and 60 seconds per page), turns it into text, finds the first table that shows the model's name and ties each number to its label. Each model ends up as `confirmed`, `changed?` (a price differs or is missing, and both values are printed), `not-found` or `error`. Add `--unverified` to check only the unverified rows. A source whose host is loopback, private, link-local or unspecified, or resolves to one, is refused with an error (a redirect to one too) unless you pass `--allow-private-hosts`; the packaged table names public hosts only. Google's pricing page is read in its Markdown view, which is written in Markdoc: a table there is a list between `{% table %}` and `{% /table %}` and is read row by row, the title of a tab (`{% tab title="Batch" %}`) is the caption of the table under it, and a heading is read as the id it carries (`{% id="gemini-3.8-flash-tts" %}`).
 
 It never edits a price. `--write` saves the table to the override file `~/.agentfare/pricing.yaml` and sets `checked` to today for confirmed models only. It cannot verify pages that draw their prices with JavaScript, a price the page states only as a multiplier such as "cache writes cost 1.25x input", or the tier and long-context rules kept in each note. Only the first table's standard numbers count, not Batch, Fast or long-context rates. A confirmed row means the numbers are on the page under their labels, not that the row is complete. The exit code is 1 when no model could be checked at all.
 
