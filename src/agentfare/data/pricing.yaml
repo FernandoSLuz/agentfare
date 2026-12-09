@@ -249,12 +249,17 @@ models:
   # gemini-3.6-flash | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3.6-flash:
     provider: google
-    input: 0.75
-    cached_input: 0.075
-    output: 3.75
+    input: 1.50
+    cached_input: 0.15
+    output: 7.50
     source: https://aistudio.google.com/docs/pricing.md
     checked: 2026-12-08
-    note: Introductory price valid through 2026-12-31; from 2027-01-01 the page lists 1.50 / 0.15 / 7.50. Output includes thinking tokens; cache storage is billed hourly and not modelled.
+    note: Introductory price (0.75 / 0.075 / 3.75) valid through 2026-12-31 (before); from 2027-01-01 the page lists 1.50 / 0.15 / 7.50. Output includes thinking tokens; cache storage is billed hourly and not modelled.
+    before:
+      - until: 2027-01-01
+        input: 0.75
+        cached_input: 0.075
+        output: 3.75
 
   # gemini-3.7-flash | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
   gemini-3.7-flash:
@@ -269,12 +274,17 @@ models:
   # gemini-3.8-flash | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3.8-flash:
     provider: google
-    input: 0.75
-    cached_input: 0.075
-    output: 3.75
+    input: 1.50
+    cached_input: 0.15
+    output: 7.50
     source: https://aistudio.google.com/docs/pricing.md
     checked: 2026-12-08
-    note: Introductory price valid through 2026-12-31; from 2027-01-01 the page lists 1.50 / 0.15 / 7.50. Output includes thinking tokens; cache storage is billed hourly and not modelled.
+    note: Introductory price (0.75 / 0.075 / 3.75) valid through 2026-12-31 (before); from 2027-01-01 the page lists 1.50 / 0.15 / 7.50. Output includes thinking tokens; cache storage is billed hourly and not modelled.
+    before:
+      - until: 2027-01-01
+        input: 0.75
+        cached_input: 0.075
+        output: 3.75
 
   # gpt-5.6-luna | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-09-30
   gpt-5.6-luna:

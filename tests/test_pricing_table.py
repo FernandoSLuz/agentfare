@@ -268,7 +268,7 @@ def test_every_pricing_yaml_header_comment_matches_its_row(table):
 
 def test_no_other_row_of_the_packaged_table_has_an_earlier_price(table):
     """A second row with ``before`` is a price change of its own: it comes with its source, its day and its tests."""
-    assert sorted(m for m, p in table.models.items() if p.before) == ["claude-sonnet-5-5"]
+    assert sorted(m for m, p in table.models.items() if p.before) == ["claude-sonnet-5-5", "gemini-3.6-flash", "gemini-3.8-flash"]
 
 
 @pytest.mark.parametrize("model", sorted(OPENAI_5_6))
@@ -673,7 +673,8 @@ GEMINI_STANDARD_TABS_2026_12 = """\
 {% /tabs %}
 """
 
-# What those tabs show for the rows of the table: input, cached input and output. No price changed on that reading.
+# What those tabs show for the rows of the table on 2026-12-08: input, cached input and output.
+# gemini-3.6-flash and gemini-3.8-flash hold the 2027-01-01 rates on the row and keep the introductory rates through 2026-12-31 under `before`.
 GEMINI_2026_12 = {
     "gemini-3.8-flash": ("0.75", "0.075", "3.75"),  # "through December 31, 2026"
     "gemini-3.6-flash": ("0.75", "0.075", "3.75"),  # the same
@@ -682,6 +683,10 @@ GEMINI_2026_12 = {
     "gemini-3.1-flash-lite": ("0.25", "0.025", "1.50"),  # text, image and video
     "gemini-3-flash-preview": ("0.50", "0.05", "3.00"),  # text, image and video
     "gemini-2.5-flash-lite": ("0.10", "0.01", "0.40"),  # text, image and video
+}
+GEMINI_FLASH_2027 = {
+    "gemini-3.6-flash": ("1.50", "0.15", "7.50"),
+    "gemini-3.8-flash": ("1.50", "0.15", "7.50"),
 }
 # Google rows with no section on that page. Nothing was read for them on 2026-12-08, so each keeps its last reading.
 GEMINI_NOT_ON_THE_PAGE = ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3-flash", "gemini-3-pro-preview", "gemini-3.5-flash", "gemini-3.7-flash"]
@@ -696,23 +701,45 @@ def test_every_google_row_is_one_the_pricing_page_lists_or_one_it_dropped(table)
 @pytest.mark.parametrize("model", sorted(GEMINI_2026_12))
 def test_the_gemini_rows_the_pricing_page_lists_were_read_again_in_december_2026(table, model):
     p = table.models[model]
-    assert (p.input, p.cached_input, p.output) == tuple(Decimal(v) for v in GEMINI_2026_12[model])
+    on_2026_12_08 = p.at("2026-12-08T00:00:00Z")
+    assert (on_2026_12_08.input, on_2026_12_08.cached_input, on_2026_12_08.output) == tuple(Decimal(v) for v in GEMINI_2026_12[model])
     assert p.provider == "google" and p.unverified_fields == () and p.cache_write is None and p.cache_write_1h is None
     assert p.source == GOOGLE_PRICING_MD and p.checked == "2026-12-08"
     assert table.priced(model) is p
 
 
+@pytest.mark.parametrize("model", sorted(GEMINI_FLASH_2027))
+def test_gemini_flash_rows_encode_the_2027_01_01_price_step(table, model):
+    """Through 2026-12-31 the introductory rates apply; from 2027-01-01 UTC the rates double as published on Google's page."""
+    p = table.models[model]
+    assert (p.input, p.cached_input, p.output) == tuple(Decimal(v) for v in GEMINI_FLASH_2027[model])
+    assert [earlier.until for earlier in p.before] == ["2027-01-01"]
+    before = p.at("2026-12-31T23:45:00Z")
+    assert (before.input, before.cached_input, before.output) == tuple(Decimal(v) for v in GEMINI_2026_12[model])
+    assert p.at("2027-01-01T00:00:00Z") is p
+    assert "2026-12-31" in p.note and "2027-01-01" in p.note and "1.50 / 0.15 / 7.50" in p.note
+
+
 def test_the_gemini_pricing_page_confirms_the_rows_it_lists_and_names_no_other_google_row(table):
-    """Read with the check `prices --refresh` runs. A row with a shorter name is not read in the section of a longer one:
-    gemini-3.5-flash under gemini-3.5-flash-lite, gemini-3-flash under gemini-3-flash-preview, gemini-2.5-flash under
-    gemini-2.5-flash-lite."""
+    """Read with the check `prices --refresh` runs (comparing against the price in force on the check date). A row with a
+    shorter name is not read in the section of a longer one: gemini-3.5-flash under gemini-3.5-flash-lite, gemini-3-flash
+    under gemini-3-flash-preview, gemini-2.5-flash under gemini-2.5-flash-lite."""
     page = extract_text(GEMINI_STANDARD_TABS_2026_12, "text/markdown")
-    checks = check_page(page, table, [*GEMINI_2026_12, *GEMINI_NOT_ON_THE_PAGE])
+    on_check_day = PriceTable(models={m: p.at("2026-12-08T00:00:00Z") for m, p in table.models.items()}, aliases=table.aliases)
+    checks = check_page(page, on_check_day, [*GEMINI_2026_12, *GEMINI_NOT_ON_THE_PAGE])
     assert {model: check.status for model, check in checks.items()} == {
         **dict.fromkeys(GEMINI_2026_12, "confirmed"),
         **dict.fromkeys(GEMINI_NOT_ON_THE_PAGE, "not_found"),
     }
     assert all(checks[model].detail.startswith("not named on this page") for model in GEMINI_NOT_ON_THE_PAGE)
+    # Against the December page (where the introductory rates appear first in each cell), the 2027 rates show as changed
+    # with the December numbers; once the introductory line is gone in January, check_page confirms the 2027 rates.
+    on_2027 = PriceTable(models={m: p.at("2027-01-01T00:00:00Z") for m, p in table.models.items()}, aliases=table.aliases)
+    checks_dec = check_page(page, on_2027, sorted(GEMINI_FLASH_2027))
+    assert {model: check.status for model, check in checks_dec.items()} == dict.fromkeys(GEMINI_FLASH_2027, "changed")
+    jan_md = re.sub(r"\$[0-9.]+ through December 31, 2026\.\n\s*", "", GEMINI_STANDARD_TABS_2026_12)
+    checks_jan = check_page(extract_text(jan_md, "text/markdown"), on_2027, sorted(GEMINI_FLASH_2027))
+    assert {model: check.status for model, check in checks_jan.items()} == dict.fromkeys(GEMINI_FLASH_2027, "confirmed")
 
 
 @pytest.mark.parametrize("model", GEMINI_NOT_ON_THE_PAGE)
