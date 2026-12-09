@@ -87,6 +87,12 @@ agentfare prices    # names the file in use on its first line
 
 Uma cópia não acompanha as versões seguintes, então compare-a com a tabela embutida depois de uma atualização ou apague-a para voltar aos preços do pacote. Dê a todo modelo `input`, `cached_input` e `output`, cada um um número ou a palavra `unverified`. Um modelo sem preço de `input` ou de `output` fica fora dos totais em dólar, e um `cached_input`, `cache_write` ou `cache_write_1h` ausente é cobrado ao preço de entrada (as escritas de 1 hora, primeiro ao preço de escrita de 5 minutos). O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) mostra um exemplo completo.
 
+### Modelos locais e hospedados por você
+
+Um modelo rodando no seu próprio hardware não tem fatura de API por token, então é comum colocar `0` no arquivo de substituição. Inferência local não é grátis: ela consome energia elétrica, ocupa o hardware que você pagou, roda na velocidade de tokens e no limite de contexto da máquina, e pode lidar com chamadas de ferramentas de forma diferente do modelo hospedado.
+
+Quando o `advise` compara uma sessão com um modelo precificado a `$0` na tabela, ele não rotula mais a troca como `(free)`: imprime `priced at $0 in table; excludes power, hardware and speed` (e `$0 in table, excludes local cost` nos relatórios semanais). Se quiser que o `advise` e o `summary` reflitam um custo local estimado em vez de `$0`, informe sua própria estimativa por milhão de tokens em `~/.agentfare/pricing.yaml` (por exemplo a partir da potência medida da máquina, tarifa de energia, amortização do hardware e taxa de tokens observada) e registre as premissas na `note` da linha.
+
 ### Um preço que mudou
 
 Uma linha guarda o que o modelo custa agora. Quando um provedor muda um preço, ponha os números novos na linha e guarde em `before` o que o modelo custava até então, com o primeiro dia do preço novo:

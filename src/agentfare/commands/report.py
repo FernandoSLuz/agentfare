@@ -168,7 +168,7 @@ def _top(entries: list[dict[str, Any]]) -> list[dict[str, str]]:
             "id": e["short_id"], "agent": e["agent"], "project": e["project"], "model": e["model"],
             "to": e["recommended_model"], "tier": e["tier"], "actual": _usd(e["actual"]["ucents"]),
             "router": _usd(e["recommended"]["ucents"]), "saved": _usd(e["saved"]["ucents"]),
-            "ratio": ratio_str(e["actual"]["ucents"], e["recommended"]["ucents"]) if e["recommended"]["ucents"] else "free",
+            "ratio": f"{ratio_str(e['actual']['ucents'], e['recommended']['ucents'])} cheaper" if e["recommended"]["ucents"] else "$0 in table, excludes local cost",
         }
         for e in entries
     ]

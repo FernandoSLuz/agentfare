@@ -328,7 +328,10 @@ class TestAdvice:
         table = make_table({"big": PRICES["big"], "small": {"input": 0, "output": 0}})
         a = only(advise_sessions([on(stored, "big", session_id="free")], cfg, table))
         assert a.switch and a.recommended_ucents == 0 and a.ratio is None
-        assert format_advice_line(a) == "session free: you spent $50.00 on big → small would likely have handled this for ~$0.00 (free)"
+        assert format_advice_line(a) == (
+            "session free: you spent $50.00 on big → small would likely have handled this for ~$0.00 "
+            "(priced at $0 in table; excludes power, hardware and speed)"
+        )
 
     def test_advice_keeps_the_input_order(self, cfg: Config, table: PriceTable, stored: Stored) -> None:
         sessions = [on(stored, "tiny", session_id="a"), on(stored, "big", session_id="b")]
