@@ -206,9 +206,9 @@ read again on 2026-12-08"). The ids are the ones in the installed Gemini CLI 0.6
 
 | Model id | Input | Cached | Output | Status |
 |---|---|---|---|---|
-| `gemini-3.8-flash` | 0.75 | 0.075 | 3.75 | verified (introductory, see below) |
-| `gemini-3.7-flash` | 0.75 | 0.075 | 3.75 | verified (introductory) |
-| `gemini-3.6-flash` | 0.75 | 0.075 | 3.75 | verified (introductory) |
+| `gemini-3.8-flash` | 1.50 | 0.15 | 7.50 | verified on 2026-12-08 (0.75 / 0.075 / 3.75 until 2026-12-31, kept under `before`) |
+| `gemini-3.7-flash` | 0.75 | 0.075 | 3.75 | verified on 2026-09-30 (introductory; no longer on the pricing page) |
+| `gemini-3.6-flash` | 1.50 | 0.15 | 7.50 | verified on 2026-12-08 (0.75 / 0.075 / 3.75 until 2026-12-31, kept under `before`) |
 | `gemini-3.5-flash` | 1.50 | 0.15 | 9.00 | verified |
 | `gemini-3.5-flash-lite` | 0.30 | 0.03 | 2.50 | verified |
 | `gemini-3.1-flash-lite` | 0.25 | 0.025 | 1.50 | verified (text/image/video rate; shutdown 2027-05-07 at the earliest) |
@@ -227,8 +227,10 @@ Ambiguities and how they are handled:
 
 * **The three newest Flash prices change on 2027-01-01.** For `gemini-3.6-flash`, `-3.7-flash` and
   `-3.8-flash` the page reads "$0.75 through December 31, 2026. $1.50 starting January 1, 2027." (cached
-  0.075 then 0.15, output 3.75 then 7.50). The table holds the price in force on the check date. **Update
-  these three rows on 2027-01-01** (the note says so).
+  0.075 then 0.15, output 3.75 then 7.50). `gemini-3.6-flash` and `gemini-3.8-flash` (the two still on the
+  pricing page on 2026-12-08) now carry the 2027-01-01 rates in the row and keep the introductory rates through
+  2026-12-31 under `before` (`until: 2027-01-01`). `gemini-3.7-flash` is no longer on the pricing page and keeps
+  its 2026-09-30 reading.
 * **Two Pro models charge more above 200k prompt tokens** (`gemini-3.1-pro-preview`: 4.00 / 0.40 / 18.00;
   `gemini-2.5-pro`: 2.50 / 0.25 / 15.00). The table holds the up-to-200k rate.
 * **Announced shutdown of `gemini-3.1-flash-lite`.** The deprecations page lists 2027-05-07 as its earliest
