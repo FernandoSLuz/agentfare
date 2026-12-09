@@ -138,7 +138,7 @@ Ambiguities and how they are handled:
 | `gpt-6-astra` | 10.00 | 1.00 | 12.50 | 50.00 | pricing page, Standard, short context; model page agrees | verified, matches seed |
 | `gpt-6-luna` | 0.10 | 0.01 | 0.125 | 0.50 | pricing page, Standard, short context (Markdown view); model page agrees | verified, read again on 2026-12-08 |
 | `gpt-6-sol` | 2.00 | 0.20 | 2.50 | 10.00 | pricing page, Standard, short context (Markdown view); model page agrees and is the cited `source` | verified, matches seed |
-| `gpt-5.6-sol` | 4.00 | 0.40 | 5.00 | 20.00 | pricing page, Standard, short context (Markdown view) and "Cyber models" table; model page agrees | verified on 2026-09-30, promotional until 2026-11-21 at least; the promotion has ended, see "OpenAI rows read on 2026-12-08" |
+| `gpt-5.6-sol` | 5.00 | 0.50 | 6.25 | 30.00 | pricing page, Standard, short context (Markdown view); model page agrees | verified on 2026-12-08 (promotional 4.00 / 0.40 / 5.00 / 20.00 until 2026-11-21, kept under `before`; see "OpenAI rows read on 2026-12-08") |
 | `gpt-5.6-terra` | 2.00 | 0.20 | 2.50 | 12.00 | pricing page, Standard, short context (Markdown view); model page agrees | verified |
 | `gpt-5.6-luna` | 0.20 | 0.02 | 0.25 | 1.20 | pricing page, Standard, short context (Markdown view); model page agrees | verified |
 | `codex-auto-review` | unverified | unverified | | unverified | | unverified |
@@ -401,14 +401,14 @@ page (<https://developers.openai.com/codex/models>, which redirects to <https://
 The same reading showed one difference that this change leaves alone:
 
 * **The promotion of `gpt-5.6-sol` ended.** The pricing page and the model page list 5.00 / 0.50 / 6.25 / 30.00
-  now, and the Codex pricing page says: "The GPT-5.6 Sol promotion for purchased credits ran at least through
-  November 21, 2026, and has now ended. For past usage, the rates in effect at the time still apply." No page
-  gives the day it ended. The row still holds the promotional 4.00 / 0.40 / 5.00 / 20.00. The list price
-  alone would reprice the sessions from the promotion too, and to hold both prices (`before`) the row needs
-  the first day of the list price, which no page gives: on the development machine all 100 sessions of this
-  model are from September 2026, and Codex took the model out of its picker on 2026-12-02. Until the row
-  changes, a session from after the promotion is under-counted by 20% on input and cache reads and by a third
-  on output.
+  now (with a 12-hour cache write of 12.50), and the Codex pricing page says: "The GPT-5.6 Sol promotion for
+  purchased credits ran at least through November 21, 2026, and has now ended. For past usage, the rates in
+  effect at the time still apply." No page gives the exact day it ended. The row holds the list price
+  (5.00 / 0.50 / 6.25 / 30.00, dated 2026-12-08) and keeps the promotional 4.00 / 0.40 / 5.00 / 20.00 under
+  `before` with `until: 2026-11-22`, the earliest possible day of the list price. On the development machine all
+  100 sessions of this model are from September 2026 and are unchanged; usage between 2026-11-22 and the actual
+  end of the promotion is over-counted (25% on input, 50% on output). `agentfare prices --refresh` now confirms
+  the row against the pricing page again.
 
 The other five OpenAI rows of the Standard table (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-terra` and
 `gpt-5.6-luna`) have the same prices in it as on 2026-09-30. Their rows and dates were not touched.

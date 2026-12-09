@@ -268,17 +268,29 @@ def test_every_pricing_yaml_header_comment_matches_its_row(table):
 
 def test_no_other_row_of_the_packaged_table_has_an_earlier_price(table):
     """A second row with ``before`` is a price change of its own: it comes with its source, its day and its tests."""
-    assert sorted(m for m, p in table.models.items() if p.before) == ["claude-sonnet-5-5", "gemini-2.5-pro", "gemini-3.6-flash", "gemini-3.8-flash"]
+    assert sorted(m for m, p in table.models.items() if p.before) == ["claude-sonnet-5-5", "gemini-2.5-pro", "gemini-3.6-flash", "gemini-3.8-flash", "gpt-5.6-sol"]
 
 
 @pytest.mark.parametrize("model", sorted(OPENAI_5_6))
 def test_gpt_5_6_family_is_priced_as_published(table, model):
     p = table.models[model]
-    assert (p.input, p.cached_input, p.output, p.cache_write) == tuple(Decimal(v) for v in OPENAI_5_6[model])
-    assert p.cache_write == p.input * Decimal("1.25")
+    on_sept = p.at("2026-09-30T00:00:00Z")
+    assert (on_sept.input, on_sept.cached_input, on_sept.output, on_sept.cache_write) == tuple(Decimal(v) for v in OPENAI_5_6[model])
+    assert on_sept.cache_write == on_sept.input * Decimal("1.25")
     assert p.provider == "openai" and p.unverified_fields == () and p.cache_write_1h is None
-    assert urlparse(p.source).hostname == "developers.openai.com" and p.checked == "2026-09-30"
+    assert urlparse(p.source).hostname == "developers.openai.com"
+    assert p.checked == ("2026-12-08" if model == "gpt-5.6-sol" else "2026-09-30")
     assert table.priced(model) is p
+
+
+def test_gpt_5_6_sol_holds_list_prices_and_keeps_promotional_rates_through_2026_11_21(table):
+    p = table.models["gpt-5.6-sol"]
+    assert (p.input, p.cached_input, p.output, p.cache_write) == (Decimal("5.0"), Decimal("0.50"), Decimal("30.0"), Decimal("6.25"))
+    assert [earlier.until for earlier in p.before] == ["2026-11-22"]
+    promo = p.at("2026-11-21T23:45:00Z")
+    assert (promo.input, promo.cached_input, promo.output, promo.cache_write) == (Decimal("4.0"), Decimal("0.40"), Decimal("20.0"), Decimal("5.0"))
+    assert p.at("2026-11-22T00:00:00Z") is p
+    assert p.checked == "2026-12-08" and "2026-11-21" in p.note and "2026-11-22" in p.note
 
 
 # The Standard table of the OpenAI pricing page, as its Markdown view lists it (read 2026-09-30). The HTML view draws
@@ -303,7 +315,8 @@ STANDARD_TABLE_MODELS = [row.split("|")[1].strip() for row in OPENAI_STANDARD_TA
 
 def test_the_pricing_pages_standard_table_confirms_every_openai_row_it_lists(table):
     page = extract_text(OPENAI_STANDARD_TABLE, "text/markdown")
-    checks = check_page(page, table, STANDARD_TABLE_MODELS)
+    on_sept = PriceTable(models={m: p.at("2026-09-30T00:00:00Z") for m, p in table.models.items()}, aliases=table.aliases)
+    checks = check_page(page, on_sept, STANDARD_TABLE_MODELS)
     assert {model: check.status for model, check in checks.items()} == dict.fromkeys(STANDARD_TABLE_MODELS, "confirmed")
 
 
@@ -345,7 +358,9 @@ OPENAI_2026_12 = {
 }
 # What one million tokens of a 12-hour cache write cost on the rows read that day (2.5x input). The schema has one write
 # column for OpenAI, the 30-minute one, so the note carries this price.
-OPENAI_12_HOUR_WRITES = {"gpt-6.2-astra": "20.00", "gpt-6.2-sol": "5.00", "gpt-6.1-terra": "2.50", "gpt-6-luna": "0.25"}
+OPENAI_12_HOUR_WRITES = {
+    "gpt-5.6-sol": "12.50", "gpt-6.2-astra": "20.00", "gpt-6.2-sol": "5.00", "gpt-6.1-terra": "2.50", "gpt-6-luna": "0.25",
+}
 
 
 def test_the_standard_table_grew_by_the_three_models_added_in_december_2026():
@@ -378,15 +393,16 @@ def test_rows_read_in_december_2026_say_what_a_12_hour_cache_write_costs(table, 
     assert Decimal(price) == p.input * Decimal("2.5") == p.cache_write * 2
 
 
-def test_the_standard_table_read_in_december_2026_confirms_every_openai_row_but_the_promotion_that_ended(table):
-    """Read with the check `prices --refresh` runs. gpt-5.6-sol is the one row the page no longer confirms: its promotion
-    ended and the page lists 5.00 / 0.50 / 30.00 / 6.25, while the row still holds the promotional price read on 2026-09-30.
-    Changing it reprices every session of that model, also the ones from the promotion, so it is a change of its own; when it
-    is made, this test changes with it."""
+def test_the_standard_table_read_in_december_2026_confirms_every_openai_row(table):
+    """Read with the check `prices --refresh` runs. Every row in the Standard table, including gpt-5.6-sol at its post-promotion
+    list price, is confirmed on the December 2026 page; the earlier promotional price of gpt-5.6-sol shows as changed against it."""
     page = extract_text(OPENAI_STANDARD_TABLE_2026_12, "text/markdown")
     checks = check_page(page, table, STANDARD_TABLE_MODELS_2026_12)
-    assert {model: check.status for model, check in checks.items()} == {**dict.fromkeys(STANDARD_TABLE_MODELS_2026_12, "confirmed"), "gpt-5.6-sol": "changed"}
-    shown = {field.field: field.page for field in checks["gpt-5.6-sol"].fields}
+    assert {model: check.status for model, check in checks.items()} == dict.fromkeys(STANDARD_TABLE_MODELS_2026_12, "confirmed")
+    earlier = PriceTable(models={m: p.at("2026-11-21T23:45:00Z") for m, p in table.models.items()}, aliases=table.aliases)
+    was = check_page(page, earlier, STANDARD_TABLE_MODELS_2026_12)
+    assert {model: check.status for model, check in was.items()} == {**dict.fromkeys(STANDARD_TABLE_MODELS_2026_12, "confirmed"), "gpt-5.6-sol": "changed"}
+    shown = {field.field: field.page for field in was["gpt-5.6-sol"].fields}
     assert shown == {"input": Decimal("5.00"), "cached_input": Decimal("0.50"), "output": Decimal("30.00"), "cache_write": Decimal("6.25")}
 
 
