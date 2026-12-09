@@ -33,10 +33,13 @@ from typing import BinaryIO, Protocol
 
 from ..models import SessionRecord
 
-try:  # zstd is in the standard library from Python 3.14 on, and AgentFare takes it from nowhere else
+try:  # standard library from Python 3.14 on; backports.zstd on Python 3.11 to 3.13
     from compression import zstd as _zstd
-except ImportError:  # Python 3.11 to 3.13
-    _zstd = None
+except ImportError:
+    try:
+        from backports import zstd as _zstd
+    except ImportError:  # Python 3.11 to 3.13 without backports.zstd installed
+        _zstd = None
 
 ZSTD_SUFFIX = ".zst"
 ZSTD_PYTHON = "3.14"  # the first Python whose standard library reads zstd
@@ -89,8 +92,9 @@ def plain_path(path: Path | str) -> str:
 
 
 def readable_here(path: Path | str) -> bool:
-    """False for a compressed log on a Python that cannot decompress it (before 3.14). Nothing is wrong with such a file, so
-    it is not an error of the file: it is counted, said once, and read by the first run on a newer Python."""
+    """False for a compressed log when neither ``compression.zstd`` (Python 3.14+) nor ``backports.zstd`` can be imported.
+    Nothing is wrong with such a file, so it is not an error of the file: it is counted, said once, and read once zstd is
+    available."""
     return _zstd is not None or not is_compressed(path)
 
 
@@ -105,7 +109,7 @@ def open_log(path: Path) -> BinaryIO:
     if not is_compressed(path):
         return path.open("rb")
     if _zstd is None:
-        raise RuntimeError(f"a compressed log needs Python {ZSTD_PYTHON} or newer (this is Python {this_python()})")
+        raise RuntimeError(f"a compressed log needs Python {ZSTD_PYTHON} or newer, or backports.zstd (this is Python {this_python()})")
     return _zstd.open(path, "rb")
 
 

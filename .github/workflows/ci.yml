@@ -84,7 +84,7 @@ jobs:
           pip install -c constraints-min.txt -e '.[dev]'
           pip install 'setuptools>=77'
       - name: Versions in use
-        run: pip freeze | grep -iE '^(typer|rich|pyyaml|jinja2|click|markupsafe)=='
+        run: pip freeze | grep -iE '^(typer|rich|pyyaml|jinja2|click|markupsafe|backports[._-]zstd)=='
       - name: agentfare --help
         run: agentfare --help
       - name: pytest

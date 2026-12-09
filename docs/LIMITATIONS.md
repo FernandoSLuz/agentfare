@@ -18,7 +18,7 @@ AgentFare's numbers are estimates. Read this list before you act on one.
 * Claude bills some calls it never writes to the session log, such as title generation, summaries and compaction, so short Claude sessions can read low. Web search requests ($0.01 each) are not priced either.
 * Calls that Gemini CLI makes outside the chat (its router, compaction summaries, web tools) are not in its session files and so not in the totals.
 * `codex-auto-review` has no published price, so its spend stays out of every dollar total until you price it yourself.
-* Codex can compress the logs of threads it has not written to for a week (`.jsonl.zst`). AgentFare reads them on Python 3.14 or newer. On Python 3.11 to 3.13 it finds them, warns how many it left out, and their sessions are missing from every total (see [Codex CLI](LOG-FORMATS.md#codex-cli)).
+* Codex can compress the logs of threads it has not written to for a week (`.jsonl.zst`). AgentFare reads them with `compression.zstd` on Python 3.14 or newer and with `backports.zstd` on Python 3.11 to 3.13. When neither is installed it finds them, warns how many it left out, and their sessions are missing from every total (see [Codex CLI](LOG-FORMATS.md#codex-cli)).
 * A line of a Codex log longer than 128 MiB is not read whole: only its time counts. The longest line found so far is the 75 MiB output of a tool call (see [Codex CLI](LOG-FORMATS.md#codex-cli)).
 * Long-context surcharges, fast mode, batch and regional pricing and cache storage fees are not modelled. The table stores the base tier.
 

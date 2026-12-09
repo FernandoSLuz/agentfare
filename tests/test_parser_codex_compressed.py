@@ -5,9 +5,9 @@ holding the same lines) and turns it back into the plain file when the thread is
 folder that holds both is that the plain file is the thread. Read on 2026-12-07 in ``codex-rs/rollout/src/compression.rs``
 of openai/codex (``docs/LOG-FORMATS.md`` has the link).
 
-The standard library reads zstd from Python 3.14 on (``compression.zstd``) and AgentFare has no other source of it. So the
-tests that decompress run on Python 3.14 and newer, and the others make any Python behave like an older one, where a
-compressed rollout is found, counted, said once and never opened.
+The standard library reads zstd from Python 3.14 on (``compression.zstd``), and Python 3.11 to 3.13 use
+``backports.zstd``. The tests that decompress run wherever either module is importable, and the others make any
+Python behave like one without zstd, where a compressed rollout is found, counted, said once and never opened.
 """
 
 from __future__ import annotations
@@ -36,9 +36,12 @@ from test_parser_codex import THREAD, Log, fixture_file, only_usage
 try:
     from compression import zstd
 except ImportError:  # Python 3.11 to 3.13
-    zstd = None
+    try:
+        from backports import zstd
+    except ImportError:
+        zstd = None
 
-needs_zstd = pytest.mark.skipif(zstd is None, reason="the standard library reads zstd from Python 3.14 on")
+needs_zstd = pytest.mark.skipif(zstd is None, reason="needs compression.zstd (Python 3.14+) or backports.zstd")
 FRAME = bytes.fromhex("28b52ffd20031900007b7d0a")  # a real zstd frame (level 3) of the three bytes ``{}\n``: a rollout that says nothing
 OTHER = "01a0e000-0000-7000-8000-000000000002"
 THIRD = "01a0f000-0000-7000-8000-000000000003"
@@ -282,7 +285,7 @@ def test_on_an_older_python_the_parser_refuses_a_compressed_rollout_with_the_rea
     sessions.mkdir(parents=True)
     packed = sessions / (NAME % THREAD + ".zst")
     packed.write_bytes(FRAME)
-    with pytest.raises(RuntimeError, match=r"a compressed log needs Python 3\.14 or newer \(this is Python 3\.12\)"):
+    with pytest.raises(RuntimeError, match=r"a compressed log needs Python 3\.14 or newer, or backports\.zstd \(this is Python 3\.12\)"):
         PARSER.parse(packed)
 
 
@@ -300,9 +303,9 @@ def test_what_an_older_python_left_unread_is_read_by_the_first_run_on_a_newer_on
 
 
 def test_the_warning_says_how_many_what_they_need_and_what_is_missing(old_python: None) -> None:
-    assert unsupported_warning(1) == ("1 compressed log was not read: decompressing it needs Python 3.14 or newer, and this is Python 3.12. "
+    assert unsupported_warning(1) == ("1 compressed log was not read: decompressing it needs Python 3.14 or newer, or backports.zstd, and this is Python 3.12. "
                                       "Its session is missing from every total")
-    assert unsupported_warning(3645) == ("3,645 compressed logs were not read: decompressing them needs Python 3.14 or newer, and this is "
+    assert unsupported_warning(3645) == ("3,645 compressed logs were not read: decompressing them needs Python 3.14 or newer, or backports.zstd, and this is "
                                          "Python 3.12. Their sessions are missing from every total")
 
 
@@ -311,7 +314,8 @@ def test_the_python_in_the_warning_is_the_running_one() -> None:
 
     assert base.this_python() == f"{sys.version_info[0]}.{sys.version_info[1]}"
     assert base.readable_here("rollout.jsonl") and base.readable_here(Path("rollout.jsonl"))
-    assert base.readable_here("rollout.jsonl.zst") is (sys.version_info >= (3, 14))
+    assert base.readable_here("rollout.jsonl.zst") is (zstd is not None)
+    assert base._zstd is not None  # stdlib on 3.14+, backports.zstd on 3.11 to 3.13
 
 
 # ---- the commands, on a Python without zstd --------------------------------------------------------------------------
@@ -326,7 +330,7 @@ def machine(tmp_path: Path, sessions: Path, old_python: None) -> Path:
     return config
 
 
-WARNING = ("warning: 2 compressed logs were not read: decompressing them needs Python 3.14 or newer, and this is Python 3.12. "
+WARNING = ("warning: 2 compressed logs were not read: decompressing them needs Python 3.14 or newer, or backports.zstd, and this is Python 3.12. "
            "Their sessions are missing from every total")
 
 
@@ -388,7 +392,7 @@ def test_doctor_warns_on_the_codex_logs_and_gives_the_way_out(tmp_path: Path, ma
     assert check["status"] == "warn"
     assert check["detail"].startswith("found 3 files, ")
     assert check["detail"].endswith("; 2 of them are compressed, and Python 3.12 cannot decompress them, so their sessions are missing from every total")
-    assert check["fix"] == "run AgentFare on Python 3.14 or newer: its standard library reads them"
+    assert check["fix"] == "install backports.zstd or run AgentFare on Python 3.14 or newer"
     assert check["data"]["files"] == 3 and check["data"]["unsupported"] == 2
 
 
@@ -419,7 +423,7 @@ def test_the_pages_say_which_python_reads_a_compressed_rollout() -> None:
     assert base.ZSTD_PYTHON == "3.14"
     for page in ("docs/LOG-FORMATS.md", "docs/LIMITATIONS.md", "docs/LIMITATIONS.pt-BR.md", "docs/COMMANDS.md", "docs/COMMANDS.pt-BR.md"):
         text = (REPO / page).read_text(encoding="utf-8")
-        assert ".jsonl.zst" in text and "Python 3.14" in text, page
+        assert ".jsonl.zst" in text and "Python 3.14" in text and "backports.zstd" in text, page
 
 
 @needs_zstd

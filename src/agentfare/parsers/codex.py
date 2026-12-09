@@ -7,8 +7,9 @@ On-disk layout::
 
 Codex compresses a rollout it has not written to for a week: ``<name>.jsonl`` becomes ``<name>.jsonl.zst``, one zstd
 frame with the same lines, and goes back to plain when the thread is written to again. Both forms are read, and
-where both exist the plain one is the thread (the rule of Codex itself). Decompression is the standard library's
-(``compression.zstd``, Python 3.14 on): on an older Python a compressed rollout is found, counted and not read.
+where both exist the plain one is the thread (the rule of Codex itself). Decompression uses the standard library
+(``compression.zstd`` on Python 3.14 and newer) or ``backports.zstd`` on Python 3.11 to 3.13; when neither is available,
+a compressed rollout is found, counted and not read.
 
 The two directories hold different threads (no id is in both). One file is one thread and one session: a
 sub-agent or auto-review ("guardian") thread is its own file, and its requests are real spend. Every line is
