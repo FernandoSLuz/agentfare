@@ -33,7 +33,7 @@ Os números do AgentFare são estimativas. Leia esta lista antes de agir com bas
 * O parser do Gemini CLI é verificado contra o código-fonte do CLI e o gravador de sessões dele, não contra conversas reais.
 * O autor só usou o AgentFare no Linux. O CI roda a suíte de testes em Ubuntu e macOS, e o macOS não foi testado à mão. O Windows não é um alvo.
 * O AgentFare ainda não está no PyPI. Instale a partir do GitHub, de um wheel ou de um clone.
-* A versão é 0.1.0 e o projeto é alfa. O esquema do banco de dados tem versão e é atualizado no próprio lugar, a tabela de preços tem data por linha, e as chaves do `--json` são o que os scripts devem ler.
+* A versão é 0.2.0 e o projeto é alfa. O esquema do banco de dados tem versão e é atualizado no próprio lugar, a tabela de preços tem data por linha, e as chaves do `--json` são o que os scripts devem ler.
 
 <details>
 <summary>Detalhes finos: fusos horários, arredondamento, arquivos duplicados e a conferência contra o custo do próprio Claude Code</summary>

@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner, Result
 
+from agentfare import __version__
 from agentfare.cli import app
 from agentfare.commands.report import md_text
 from agentfare.db import Store
@@ -182,7 +183,7 @@ class TestFixtureWeek:
         assert "| Mon Sep 28 | 1 | $2.65 |" in lines and "| Sun Oct 4 | 0 | - |" in lines
         assert "| `7c8d9e0f` | codex | Project B | gpt-6-astra | gpt-6.1-sol | $0.76 | $0.15 | $0.61 (5.2x cheaper) |" in lines
         assert any("re-prices the same tokens" in ln and "docs/ROUTING.md" in ln for ln in lines)
-        assert lines[-1] == "Generated 2026-09-30 by agentfare 0.1.0. Local-first: no account, no cloud, no prompts stored."
+        assert lines[-1] == f"Generated 2026-09-30 by agentfare {__version__}. Local-first: no account, no cloud, no prompts stored."
         assert text.endswith("\n") and not any(ln != ln.rstrip() for ln in lines)
 
     def test_report_totals_are_the_summary_and_advise_totals(self) -> None:
@@ -676,7 +677,7 @@ class TestHtml:
         page = html_of(tmp_path)
         for shown in ("$3.63", "16.9%", "$0.61", "$3.02", "You spent", "With the router", "2026-W40", "Sep 28 to Oct 4, 2026",
                       "claude-opus-5-5", "gpt-6.1-sol", "7c8d9e0f", "Project B", "5.2x cheaper", "docs/ROUTING.md",
-                      "Generated 2026-09-30 by agentfare 0.1.0"):
+                      f"Generated 2026-09-30 by agentfare {__version__}"):
             assert shown in page
 
     def test_the_two_hero_bars_are_to_scale(self, tmp_path: Path) -> None:

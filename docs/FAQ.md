@@ -72,7 +72,7 @@ agentfare init
 <details>
 <summary>How do I leave a project out?</summary>
 
-AgentFare 0.1.0 has no exclude setting. Reports already hide project names unless you pass `--show-projects`, and `--project` shows one project. To keep a project's sessions out of the database, point `sources` at the folders you want. Claude Code keeps one folder per project under `~/.claude/projects`, so you can list all of them except one. Then delete the database so the old rows go, and run `agentfare ingest`. Codex CLI and Gemini CLI logs are not grouped by project, so this works for Claude Code only.
+AgentFare 0.2.0 has no exclude setting. Reports already hide project names unless you pass `--show-projects`, and `--project` shows one project. To keep a project's sessions out of the database, point `sources` at the folders you want. Claude Code keeps one folder per project under `~/.claude/projects`, so you can list all of them except one. Then delete the database so the old rows go, and run `agentfare ingest`. Codex CLI and Gemini CLI logs are not grouped by project, so this works for Claude Code only.
 
 </details>
 

@@ -6,8 +6,8 @@ AgentFare is alpha software maintained by one person. Only the latest release re
 
 | Version | Supported |
 |---|---|
-| 0.1.x | yes |
-| older than 0.1.0 | no |
+| 0.2.x | yes |
+| older than 0.2.0 | no |
 
 ## Reporting a vulnerability
 

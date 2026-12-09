@@ -33,7 +33,7 @@ AgentFare's numbers are estimates. Read this list before you act on one.
 * The Gemini CLI parser is verified against the CLI's source and its session recorder, not against real conversations.
 * The author has only used AgentFare on Linux. CI runs the test suite on Ubuntu and macOS, and macOS has not been tried by hand. Windows is not a target.
 * AgentFare is not on PyPI yet. Install it from GitHub, a wheel or a clone.
-* The version is 0.1.0 and the project is alpha. The database schema is versioned and upgraded in place, the price table is dated per row, and the `--json` keys are what scripts should read.
+* The version is 0.2.0 and the project is alpha. The database schema is versioned and upgraded in place, the price table is dated per row, and the `--json` keys are what scripts should read.
 
 <details>
 <summary>Finer points: time zones, rounding, duplicate files and the cross-check against Claude Code's own cost</summary>
