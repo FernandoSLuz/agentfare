@@ -40,7 +40,7 @@ def unsupported_warning(count: int) -> str:
     """The one line that says compressed logs were left out, and what reads them."""
     one = count == 1
     return (f"{count:,} compressed {'log was' if one else 'logs were'} not read: decompressing {'it' if one else 'them'} needs "
-            f"Python {ZSTD_PYTHON} or newer, and this is Python {this_python()}. "
+            f"Python {ZSTD_PYTHON} or newer, or backports.zstd, and this is Python {this_python()}. "
             f"{'Its session is' if one else 'Their sessions are'} missing from every total")
 
 

@@ -3,7 +3,7 @@
 Three layers, from fast to slow:
 
 * Always, offline and in milliseconds: the package metadata in pyproject.toml (license, urls, classifiers, python
-  floor, the four runtime dependencies), the entry point, and that every data file the program reads at run time is named
+  floor, the declared runtime dependencies), the entry point, and that every data file the program reads at run time is named
   by a ``package-data`` pattern, so it is in the wheel. The program is also started the way an installed copy is, from a
   folder that is not the source tree.
 * When ``setuptools`` can be imported: the wheel itself is built from a copy of the tree (no network, a second or two),
@@ -44,7 +44,7 @@ META: dict[str, Any] = tomllib.loads((ROOT / "pyproject.toml").read_text(encodin
 pytestmark = pytest.mark.skipif(not META, reason="needs a checkout with pyproject.toml (an installed copy has none)")
 PROJECT: dict[str, Any] = META.get("project", {})
 REPO = "https://github.com/FernandoSLuz/agentfare"
-RUNTIME_DEPENDENCIES = {"typer", "rich", "pyyaml", "jinja2"}  # never grows: a new runtime dependency is a decision, not a side effect
+RUNTIME_DEPENDENCIES = {"typer", "rich", "pyyaml", "jinja2", "backports.zstd"}  # backports.zstd only on Python < 3.14; a new runtime dependency is a decision, not a side effect
 COMMANDS = ("init", "ingest", "config", "summary", "sessions", "models", "advise", "run", "report", "prices", "doctor")
 
 
@@ -78,8 +78,10 @@ class TestMetadata:
         assert "Operating System :: POSIX :: Linux" in PROJECT["classifiers"] and "Operating System :: MacOS" in PROJECT["classifiers"]
         assert not any(c.startswith("License ::") for c in PROJECT["classifiers"])  # the SPDX expression says it; a License classifier is deprecated beside it
 
-    def test_there_are_only_the_four_runtime_dependencies(self) -> None:
+    def test_there_are_only_the_declared_runtime_dependencies(self) -> None:
         assert {requirement_name(r) for r in PROJECT["dependencies"]} == RUNTIME_DEPENDENCIES
+        [zstd_dep] = [r for r in PROJECT["dependencies"] if requirement_name(r) == "backports.zstd"]
+        assert "python_version" in zstd_dep and "3.14" in zstd_dep
         assert {requirement_name(r) for r in PROJECT["optional-dependencies"]["dev"]} == {"pytest"}
 
     def test_the_version_in_pyproject_is_the_one_the_program_reports(self) -> None:
@@ -261,6 +263,8 @@ class TestWheel:
         assert meta["Description-Content-Type"] == "text/markdown" and "AgentFare" in meta.get_payload()
         required = {requirement_name(r) for r in meta.get_all("Requires-Dist") if "extra ==" not in r}
         assert required == RUNTIME_DEPENDENCIES
+        [zstd_dist] = [r for r in meta.get_all("Requires-Dist") if requirement_name(r) == "backports.zstd"]
+        assert "python_version" in zstd_dist and "3.14" in zstd_dist
 
     def test_the_license_text_is_inside(self, wheel: Path) -> None:
         with zipfile.ZipFile(wheel) as z:

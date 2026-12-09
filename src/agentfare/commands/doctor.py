@@ -288,7 +288,7 @@ class Doctor:
                 one = scan.unsupported == 1
                 return Check(ident, title, WARN, f"{found}; {scan.unsupported:,} of them {'is' if one else 'are'} compressed, and Python {this_python()} "
                                                  f"cannot decompress {'it, so its session is' if one else 'them, so their sessions are'} missing from every total",
-                             f"run AgentFare on Python {ZSTD_PYTHON} or newer: its standard library reads them", data=data)
+                             f"install backports.zstd or run AgentFare on Python {ZSTD_PYTHON} or newer", data=data)
             return Check(ident, title, OK, found, data=data)
         origin = f"sources.{agent} in {self._config_home()}" if scan.origin == "config" else scan.origin
         if any(root.exists for root in scan.roots):

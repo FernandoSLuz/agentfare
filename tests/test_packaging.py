@@ -31,7 +31,10 @@ def floors() -> dict[str, str]:
     meta = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     out = {}
     for requirement in meta["project"]["dependencies"]:
-        match = re.fullmatch(r"([A-Za-z0-9_.-]+)\s*>=\s*([0-9][0-9A-Za-z.]*)(?:\s*,\s*(?:<|!=)[0-9][0-9A-Za-z.]*)*", requirement.strip())
+        match = re.fullmatch(
+            r"([A-Za-z0-9_.-]+)\s*>=\s*([0-9][0-9A-Za-z.]*)(?:\s*,\s*(?:<|!=)[0-9][0-9A-Za-z.]*)*(?:\s*;\s*python_version\s*<\s*['\"][0-9.]+['\"])?",
+            requirement.strip(),
+        )
         assert match, f"write dependencies as name>=floor (and <, != only where a break is known): {requirement}"
         out[name_of(match[1])] = match[2]
     return out
@@ -59,9 +62,15 @@ def pins() -> dict[str, str]:
 class TestDependencyFloors:
     def test_every_direct_dependency_has_a_floor_and_a_pin_at_that_floor(self) -> None:
         declared, pinned = floors(), pins()
-        assert {"typer", "rich", "pyyaml", "jinja2"} <= set(declared), declared
+        assert {"typer", "rich", "pyyaml", "jinja2", "backports.zstd"} <= set(declared), declared
         for name, version in declared.items():
             assert name in pinned and as_tuple(pinned[name]) == as_tuple(version), f"constraints-min.txt must pin {name}=={version}, the floor in pyproject.toml"
+
+    def test_backports_zstd_is_installed_only_below_python_3_14(self) -> None:
+        """Python 3.14 ships compression.zstd in the standard library, so the backport stays restricted to older Pythons."""
+        meta = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        [requirement] = [r for r in meta["project"]["dependencies"] if name_of(r) == "backports.zstd"]
+        assert re.search(r";\s*python_version\s*<\s*['\"]3\.14['\"]\s*$", requirement), requirement
 
     def test_the_floors_are_not_the_broken_ones(self) -> None:
         """typer 0.12 with the click that pip resolves prints only the version (0.16 is the first that works with it), and with a

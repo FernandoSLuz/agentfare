@@ -8,3 +8,4 @@ click==8.2.1  # the click that typer 0.24 requires at least (8.2.0 and older mak
 rich==14.3.0
 PyYAML==6.0
 Jinja2==3.0.0
+backports.zstd==1.8.1  # installed on Python < 3.14 only (the floor job runs on Python 3.11)
