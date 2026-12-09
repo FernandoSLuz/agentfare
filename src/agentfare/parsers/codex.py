@@ -5,6 +5,11 @@ On-disk layout::
     ~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<thread-uuid>.jsonl
     ~/.codex/archived_sessions/rollout-<timestamp>-<thread-uuid>.jsonl   (flat; threads archived in the app)
 
+Codex compresses a rollout it has not written to for a week: ``<name>.jsonl`` becomes ``<name>.jsonl.zst``, one zstd
+frame with the same lines, and goes back to plain when the thread is written to again. Both forms are read, and
+where both exist the plain one is the thread (the rule of Codex itself). Decompression is the standard library's
+(``compression.zstd``, Python 3.14 on): on an older Python a compressed rollout is found, counted and not read.
+
 The two directories hold different threads (no id is in both). One file is one thread and one session: a
 sub-agent or auto-review ("guardian") thread is its own file, and its requests are real spend. Every line is
 ``{"timestamp", "ordinal", "type", "payload"}``; the versions seen (cli 0.151 to 0.159) differ in which
@@ -75,7 +80,7 @@ from typing import Any
 
 from ..config import fmt_iso, parse_iso
 from ..models import SessionRecord, Usage, slot_of
-from .base import active_seconds, project_name, stat_signature
+from .base import ZSTD_SUFFIX, active_seconds, open_log, plain_path, project_name, stat_signature
 
 _UNKNOWN_MODEL = "unknown"
 _COUNT_KEYS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")
@@ -85,6 +90,7 @@ _EVENTS = frozenset({"token_count", "task_started", "user_message", "item_comple
 _ITEMS = frozenset({b"UserMessage", b"CommandExecution", b"FileChange", b"McpToolCall"})
 _TOOL_ITEMS = frozenset({"CommandExecution", "FileChange", "McpToolCall"})
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\.jsonl$)", re.IGNORECASE)
+_PLAIN, _COMPRESSED = ".jsonl", ".jsonl" + ZSTD_SUFFIX  # the two endings of a rollout's name, matched whole
 
 # The fixed start of every record, so the many records that are not needed (reasoning, compaction replays,
 # world state) cost one regex match instead of a JSON parse. Anything that does not match is parsed whole.
@@ -103,14 +109,17 @@ class _Parser:
     agent = "codex"
 
     def discover(self, root: Path) -> Iterator[Path]:
-        yield from sorted(p for p in root.rglob("rollout-*.jsonl") if p.is_file())
+        """The rollouts under ``root``, plain and compressed. A compressed one with its plain form beside it is left out: Codex
+        reads the plain one then. The endings are matched whole, so the temporary files of a compression (``.tmp``) never count."""
+        found = {p for p in root.rglob("rollout-*") if p.name.endswith((_PLAIN, _COMPRESSED)) and p.is_file()}
+        yield from sorted(p for p in found if not p.name.endswith(_COMPRESSED) or Path(plain_path(p)) not in found)
 
     def signature(self, path: Path) -> str:
         return stat_signature(path)
 
     def parse(self, path: Path, *, idle_gap_seconds: int = 1800) -> list[SessionRecord]:
         session = _Session()
-        with path.open("rb") as fh:
+        with open_log(path) as fh:
             for line in fh:
                 session.feed(line)
         record = session.finish(path, idle_gap_seconds)
@@ -458,8 +467,10 @@ def _item_failed(item: dict[str, Any]) -> bool:
 
 
 def _file_id(path: Path) -> str:
-    found = _UUID.search(path.name)
-    return found[0] if found else path.stem
+    """The thread id in the name of a rollout, compressed or not, else the name without its ending."""
+    plain = Path(plain_path(path))
+    found = _UUID.search(plain.name)
+    return found[0] if found else plain.stem
 
 
 def _project(meta: dict[str, Any]) -> str:

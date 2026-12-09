@@ -20,6 +20,7 @@ from typing import Any
 from .config import _RELOCATION, DEFAULT_CONFIG, Config
 from .models import AGENTS
 from .parsers import get_parser
+from .parsers.base import readable_here
 from .textsafe import clean_text
 
 AGENT_LABELS = {"claude": "Claude Code", "codex": "Codex CLI", "gemini": "Gemini CLI"}
@@ -96,6 +97,7 @@ class RootScan:
     size: int = 0
     truncated: bool = False  # the walk stopped at the cap or at the time limit, so there is more
     error: str = ""
+    unsupported: int = 0  # of ``files``, the compressed ones that this Python cannot decompress (an ingest leaves them out)
 
     def as_json(self) -> dict[str, Any]:
         return {"path": str(self.path), "exists": self.exists, "readable": self.readable, "files": self.files,
@@ -121,6 +123,10 @@ class AgentScan:
     @property
     def size(self) -> int:
         return sum(r.size for r in self.roots)
+
+    @property
+    def unsupported(self) -> int:
+        return sum(r.unsupported for r in self.roots)
 
     @property
     def truncated(self) -> bool:
@@ -157,7 +163,7 @@ def scan_root(agent: str, root: Path, *, cap: int = SCAN_FILE_CAP, seconds: floa
         return RootScan(root, exists=True, readable=False, error="not a folder")
     if not os.access(root, os.R_OK | os.X_OK):
         return RootScan(root, exists=True, readable=False, error="PermissionError: Permission denied")
-    files = size = 0
+    files = size = unsupported = 0
     truncated = False
     error = ""
     began = monotonic()
@@ -167,6 +173,7 @@ def scan_root(agent: str, root: Path, *, cap: int = SCAN_FILE_CAP, seconds: floa
                 truncated = True
                 break
             files += 1
+            unsupported += not readable_here(path)
             try:
                 size += os.stat(path).st_size
             except OSError:
@@ -176,7 +183,7 @@ def scan_root(agent: str, root: Path, *, cap: int = SCAN_FILE_CAP, seconds: floa
                 break
     except Exception as exc:  # a walk that fails halfway keeps what it found, like an ingest does
         error = clean_text(_describe(exc))
-    return RootScan(root, exists=True, readable=True, files=files, size=size, truncated=truncated, error=error)
+    return RootScan(root, exists=True, readable=True, files=files, size=size, truncated=truncated, error=error, unsupported=unsupported)
 
 
 def source_origin(cfg: Config, agent: str) -> str:

@@ -13,7 +13,7 @@ from rich.text import Text
 
 from ..aggregate import Group, group_rows, priced_rows
 from ..config import Config, ConfigError, day_of
-from ..ingest import IngestReport, duplicates_warning
+from ..ingest import IngestReport, duplicates_warning, unsupported_warning
 from ..models import AGENTS, short_id
 from ..money import UCENTS_PER_CENT, format_usd
 from ..render import (
@@ -225,6 +225,8 @@ def _print_ingest_notes(st: AppState, rep: IngestReport) -> None:
         st.err.print(f"[yellow]warning:[/yellow] ... and {len(rep.errors) - 5} more unreadable files")
     if rep.duplicates:
         st.err.print(f"[yellow]warning:[/yellow] {duplicates_warning(rep.duplicates)}", soft_wrap=True)
+    if rep.files_unsupported:
+        st.err.print(f"[yellow]warning:[/yellow] {unsupported_warning(rep.files_unsupported)}", soft_wrap=True)
 
 
 def _setup(st: AppState, *, dry_run: bool, write_config: bool, skip_ingest: bool, as_json: bool) -> None:
@@ -314,6 +316,8 @@ def _setup(st: AppState, *, dry_run: bool, write_config: bool, skip_ingest: bool
         out.line(f"Read {count_text(rep.files_seen, 'log file')}: {rep.files_parsed:,} new or changed, {rep.files_unchanged:,} already up to date.")
     if rep.files_failed:
         out.line(f"{plural(rep.files_failed, 'file')} could not be read (the warnings above say which).", "yellow")
+    if rep.files_unsupported:
+        out.line(f"{plural(rep.files_unsupported, 'compressed file')} not read (the warning above says why).", "yellow")
     if not held:
         _print_empty(out, cfg)
     else:

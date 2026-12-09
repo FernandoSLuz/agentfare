@@ -18,6 +18,7 @@ Os números do AgentFare são estimativas. Leia esta lista antes de agir com bas
 * O Claude cobra algumas chamadas que ele nunca escreve no log da sessão, como geração de títulos, resumos e compactação, então sessões curtas do Claude podem aparecer abaixo do real. Requisições de busca na web (US$ 0,01 cada) também não têm preço.
 * As chamadas que o Gemini CLI faz fora do chat (o roteador dele, resumos de compactação, ferramentas de web) não estão nos arquivos de sessão e, portanto, nem nos totais.
 * O `codex-auto-review` não tem preço publicado, então o gasto dele fica fora de todo total em dólar até você mesmo definir um preço.
+* O Codex pode comprimir os logs das conversas em que não escreve há uma semana (`.jsonl.zst`). O AgentFare lê esses arquivos no Python 3.14 ou mais novo. No Python 3.11 a 3.13 ele os encontra, avisa quantos deixou de fora, e as sessões deles faltam em todo total (veja [Codex CLI](LOG-FORMATS.md#codex-cli)).
 * Sobretaxas de contexto longo, modo rápido, preços de lote e regionais e tarifas de armazenamento de cache não são modelados. A tabela guarda o nível base.
 
 ## Velocidade e atualidade

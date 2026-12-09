@@ -12,6 +12,7 @@ from .db import Store, StoreError
 from .models import AGENTS, SessionRecord, bounded
 from .textsafe import clean_text
 from .parsers import LogParser, get_parser
+from .parsers.base import ZSTD_PYTHON, plain_path, readable_here, this_python
 
 
 @dataclass
@@ -26,12 +27,21 @@ class IngestReport:
     by_agent: dict[str, int] = field(default_factory=dict)  # distinct sessions stored per agent
     files_failed: int = 0  # files that could not be read or parsed: each one is also in ``errors``
     duplicates: int = 0  # distinct sessions found in more than one log file (see ``_keeps``)
+    files_unsupported: int = 0  # compressed logs that this Python cannot decompress: found, counted and not read
 
 
 def duplicates_warning(count: int) -> str:
     """The one line that says a session was found in several log files (an archived and a live copy, two roots)."""
     what = "session appears" if count == 1 else "sessions appear"
     return f"{count} {what} in more than one log file; the copy with the most tokens was kept"
+
+
+def unsupported_warning(count: int) -> str:
+    """The one line that says compressed logs were left out, and what reads them."""
+    one = count == 1
+    return (f"{count:,} compressed {'log was' if one else 'logs were'} not read: decompressing {'it' if one else 'them'} needs "
+            f"Python {ZSTD_PYTHON} or newer, and this is Python {this_python()}. "
+            f"{'Its session is' if one else 'Their sessions are'} missing from every total")
 
 
 def _describe(exc: BaseException) -> str:
@@ -88,10 +98,11 @@ def _keeps(store: Store, rec: SessionRecord, copies: set[str]) -> bool:
 
     The same session can sit in two log files that no parser merges (an archived log and its live copy, two roots, a resumed
     thread): the copy with the most tokens wins, and on a tie the later file (by path), so the outcome never depends on which
-    file was parsed last. A newer read of the very file the session came from always replaces it. ``copies`` collects the
-    sessions found in more than one file."""
+    file was parsed last. A newer read of the very file the session came from always replaces it, and a log is the same file
+    before and after its agent compresses it (``name`` and ``name.zst``). ``copies`` collects the sessions found in more than
+    one file."""
     held = store.session_copy(rec.key)
-    if held is None or held[0] == rec.source_path:
+    if held is None or plain_path(held[0]) == plain_path(rec.source_path):
         return True
     copies.add(rec.key)
     return (rec.total_usage.total, rec.source_path) >= (held[1], held[0])
@@ -120,6 +131,9 @@ def ingest(
                 continue
             for path in _discover(parser, agent, root, report):
                 report.files_seen += 1
+                if not readable_here(path):  # not marked as read either, so a run on a newer Python reads it
+                    report.files_unsupported += 1
+                    continue
                 key = str(path)
                 try:
                     sig = f"{parser.signature(path)}|gap={idle_gap}|p={parsers.PARSERS_VERSION}"

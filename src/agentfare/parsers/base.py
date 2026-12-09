@@ -25,12 +25,21 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from ..models import SessionRecord
+
+try:  # zstd is in the standard library from Python 3.14 on, and AgentFare takes it from nowhere else
+    from compression import zstd as _zstd
+except ImportError:  # Python 3.11 to 3.13
+    _zstd = None
+
+ZSTD_SUFFIX = ".zst"
+ZSTD_PYTHON = "3.14"  # the first Python whose standard library reads zstd
 
 
 class LogParser(Protocol):
@@ -63,6 +72,38 @@ def regular_files(paths: Iterable[Path]) -> list[Path]:
 def stat_signature(path: Path) -> str:
     st = os.stat(path)
     return f"{st.st_size}:{st.st_mtime_ns}"
+
+
+def is_compressed(path: Path | str) -> bool:
+    """True for a log that its agent compressed with zstd: the name of the plain log plus ``.zst``."""
+    return os.fspath(path).endswith(ZSTD_SUFFIX)
+
+
+def plain_path(path: Path | str) -> str:
+    """The path a compressed log had before it was compressed, and any other path as it is."""
+    text = os.fspath(path)
+    return text[: -len(ZSTD_SUFFIX)] if text.endswith(ZSTD_SUFFIX) else text
+
+
+def readable_here(path: Path | str) -> bool:
+    """False for a compressed log on a Python that cannot decompress it (before 3.14). Nothing is wrong with such a file, so
+    it is not an error of the file: it is counted, said once, and read by the first run on a newer Python."""
+    return _zstd is not None or not is_compressed(path)
+
+
+def this_python() -> str:
+    """``3.12``: the running Python, as the message about a log it cannot read names it."""
+    return f"{sys.version_info.major}.{sys.version_info.minor}"
+
+
+def open_log(path: Path) -> BinaryIO:
+    """``path`` opened to be read in binary, line by line: as it is, or through zstd when it is compressed. A compressed log is
+    decompressed as a stream, so memory holds one line of it at a time, as for a plain log."""
+    if not is_compressed(path):
+        return path.open("rb")
+    if _zstd is None:
+        raise RuntimeError(f"a compressed log needs Python {ZSTD_PYTHON} or newer (this is Python {this_python()})")
+    return _zstd.open(path, "rb")
 
 
 def project_name(path_like: str | None, fallback: str = "unknown") -> str:

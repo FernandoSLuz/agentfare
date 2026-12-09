@@ -31,6 +31,7 @@ from .. import __version__
 from ..config import Config, ConfigError, now_utc, validate
 from ..db import SCHEMA_VERSION, Store, StoreError
 from ..models import AGENTS
+from ..parsers.base import ZSTD_PYTHON, this_python
 from ..pricing import PriceTable, PricingError, builtin_path, load_pricing
 from ..render import emit_json, plain, plural
 from ..setup_checks import (
@@ -274,7 +275,7 @@ class Doctor:
         agent = scan.agent
         folders = ", ".join(tilde(root.path) for root in scan.roots)
         data = {"origin": scan.origin, "files": scan.files, "bytes": scan.size, "truncated": scan.truncated,
-                "folders": [root.as_json() for root in scan.roots]}
+                "folders": [root.as_json() for root in scan.roots], "unsupported": scan.unsupported}
         ident, title = f"logs.{agent}", f"{agent} logs"
         if blocked := scan.unreadable:
             root = blocked[0]
@@ -282,7 +283,13 @@ class Doctor:
                          f"give your user read access (chmod -R u+rX {_quote(root.path)}) or point sources.{agent} at a copy you can read", data=data)
         if scan.found:
             more = "at least " if scan.truncated else ""
-            return Check(ident, title, OK, f"found {more}{count_text(scan.files, 'file')}, {human_size(scan.size)} in {folders}", data=data)
+            found = f"found {more}{count_text(scan.files, 'file')}, {human_size(scan.size)} in {folders}"
+            if scan.unsupported:
+                one = scan.unsupported == 1
+                return Check(ident, title, WARN, f"{found}; {scan.unsupported:,} of them {'is' if one else 'are'} compressed, and Python {this_python()} "
+                                                 f"cannot decompress {'it, so its session is' if one else 'them, so their sessions are'} missing from every total",
+                             f"run AgentFare on Python {ZSTD_PYTHON} or newer: its standard library reads them", data=data)
+            return Check(ident, title, OK, found, data=data)
         origin = f"sources.{agent} in {self._config_home()}" if scan.origin == "config" else scan.origin
         if any(root.exists for root in scan.roots):
             return Check(ident, title, WARN, f"{folders} exists but holds no session files yet",
