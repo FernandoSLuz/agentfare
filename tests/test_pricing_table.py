@@ -211,7 +211,59 @@ def test_the_sources_document_shows_the_anthropic_rows_and_the_change_of_claude_
     last_day = (datetime.date.fromisoformat(earlier.until) - datetime.timedelta(days=1)).isoformat()
     status = rows["claude-sonnet-5-5"][-1]
     assert f"verified on {sonnet.checked}" in status and f"{dict(earlier.prices)['cached_input']} until {last_day}" in status
+    assert f"Sonnet 5.5 went from 0.1x to 0.05x on {earlier.until}" in " ".join(text.split())
     assert SONNET_5_5_RELEASE_NOTE.replace("\u2019", "'") in " ".join(text.split())  # the page writes the apostrophe as U+2019
+
+
+def test_the_sources_document_tables_match_every_provider_row(table):
+    """docs/PRICING-SOURCES.md has one summary table per provider. Every model and price in the OpenAI, Google and xAI tables
+    matches pricing.yaml, just as the Anthropic table above does."""
+    text = (Path(__file__).resolve().parent.parent / "docs" / "PRICING-SOURCES.md").read_text(encoding="utf-8")
+
+    def read_table(section_heading: str, header: str) -> dict[str, list[str]]:
+        sub = text[text.index(section_heading) :]
+        start = sub.index(header)
+        rows = {}
+        for line in sub[start:].splitlines()[2:]:
+            if not line.startswith("|"):
+                break
+            model, *cells = (cell.strip() for cell in line.strip("|").split("|"))
+            rows[model.strip("`")] = cells
+        return rows
+
+    specs = [
+        ("openai", "## OpenAI", "| Model id | Input | Cached | Cache write | Output | Where | Status |", ("input", "cached_input", "cache_write", "output")),
+        ("google", "## Google (Gemini)", "| Model id | Input | Cached | Output | Status |", ("input", "cached_input", "output")),
+        ("xai", "## xAI (Grok)", "| Model id | Input | Cached | Output | Status |", ("input", "cached_input", "output")),
+    ]
+    for provider, section_heading, header, fields in specs:
+        rows = read_table(section_heading, header)
+        expected = sorted(m for m, p in table.models.items() if p.provider == provider)
+        assert sorted(rows) == expected, provider
+        for model in expected:
+            p = table.models[model]
+            for field, cell in zip(fields, rows[model], strict=False):
+                if field in p.unverified_fields:
+                    assert cell == "unverified", f"{model}.{field}"
+                elif (val := getattr(p, field)) is None:
+                    assert cell == "", f"{model}.{field}"
+                else:
+                    assert Decimal(cell) == val, f"{model}.{field}"
+
+
+def test_every_pricing_yaml_header_comment_matches_its_row(table):
+    """Each model block in pricing.yaml opens with `# <model> | source: <url> | checked: <YYYY-MM-DD>` matching its fields."""
+    text = builtin_path().read_text(encoding="utf-8")
+    headers = {}
+    for m in re.finditer(
+        r"^  # ([^|\n]+?)\s*\|\s*source:\s*([^|\n]+?)\s*\|\s*checked:\s*(\d{4}-\d{2}-\d{2})\s*\n  ([^:\s]+):",
+        text,
+        re.M,
+    ):
+        headers[m.group(4).strip()] = (m.group(1).strip(), m.group(2).strip(), m.group(3).strip())
+    assert sorted(headers) == sorted(table.models)
+    for model, p in table.models.items():
+        assert headers[model] == (model, p.source, p.checked), model
 
 
 def test_no_other_row_of_the_packaged_table_has_an_earlier_price(table):

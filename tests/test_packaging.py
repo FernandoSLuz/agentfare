@@ -140,7 +140,9 @@ class TestWorkflow:
     def test_the_yaml_is_valid_and_quotes_the_python_versions(self) -> None:
         doc = workflow()
         assert {"test", "oldest-dependencies"} <= set(doc["jobs"])
-        assert all(isinstance(v, str) for v in doc["jobs"]["test"]["strategy"]["matrix"]["python-version"])
+        matrix = doc["jobs"]["test"]["strategy"]["matrix"]
+        assert matrix["os"] == ["ubuntu-latest", "macos-latest"], "the guide says CI covers Ubuntu and macOS"
+        assert all(isinstance(v, str) for v in matrix["python-version"])
 
     def test_the_matrix_the_classifiers_the_guide_and_the_fresh_clone_script_name_the_same_pythons(self) -> None:
         """A Python version is supported when CI runs the suite on it. So the matrix, the classifiers of `pyproject.toml`, the
