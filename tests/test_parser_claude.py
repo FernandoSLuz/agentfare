@@ -441,6 +441,102 @@ def test_iterations_of_streamed_records_keep_the_per_bucket_maximum(tmp_path: Pa
     assert parse_records(tmp_path / "reversed", [final, early]).usage == {OPUS: Usage(10, 200, 30, 40)}
 
 
+# ---- advisor calls ----------------------------------------------------------------------------------
+# An ``advisor_message`` iteration is a call to the advisor tool. Anthropic's page on the tool ("Usage and billing", read on
+# 2026-12-07): "Top-level usage fields reflect executor tokens only. Advisor tokens are not rolled into the top-level totals
+# because they are billed at a different rate. Iterations with type: "advisor_message" are billed at the advisor model's rates".
+FABLE = "claude-fable-5-2"
+# The numbers of the example on that page: two executor iterations around one advisor call.
+EXECUTOR = [(412, 0, 0, 89), (1_348, 412, 0, 442)]
+TOP_LEVEL = (1_760, 412, 0, 531)  # the sum of the two, which is all the top level reports
+ADVISOR = (823, 0, 0, 1_612)
+
+
+def advised(model: Any = FABLE, mid: str = "m1", at: float = 0, advisor: tuple[int, int, int, int] = ADVISOR, **extra: Any) -> dict[str, Any]:
+    """One response of OPUS that called the advisor once, as the page shows it."""
+    call = entry(advisor, "advisor_message", model=model, **extra)
+    return with_iterations(assistant(mid, TOP_LEVEL, at=at), [entry(EXECUTOR[0]), call, entry(EXECUTOR[1])])
+
+
+def test_an_advisor_call_served_by_another_model_is_billed_to_that_model(tmp_path: Path) -> None:
+    rec = parse_records(tmp_path, [advised()])
+    assert rec.usage == {OPUS: Usage(*TOP_LEVEL), FABLE: Usage(*ADVISOR)}
+    assert rec.turns == 1  # the call is part of one response
+
+
+def test_the_primary_model_is_still_the_one_that_wrote_the_most_output(tmp_path: Path) -> None:
+    """``SessionRecord.primary_model`` is unchanged: the most output tokens. In the page's example the advisor wrote more than
+    the executor, so a session that is only that response is the advisor's; one more ordinary response gives it back."""
+    assert parse_records(tmp_path / "one", [advised()]).primary_model == FABLE
+    assert parse_records(tmp_path / "two", [advised(), assistant("m2", (10, 0, 0, 2_000), at=1)]).primary_model == OPUS
+
+
+def test_an_advisor_call_served_by_the_message_model_is_billed_to_it_once(tmp_path: Path) -> None:
+    rec = parse_records(tmp_path, [advised(model=OPUS)])
+    assert rec.usage == {OPUS: Usage(1_760 + 823, 412, 0, 531 + 1_612)}
+
+
+def test_the_advisor_tokens_are_spent_in_the_slot_of_their_response(tmp_path: Path) -> None:
+    rec = parse_records(tmp_path, [advised(mid="m1", at=0), advised(mid="m2", at=3_600), assistant("m3", (5, 0, 0, 7), at=7_200, model=FABLE)])
+    assert rec.usage == {OPUS: Usage(3_520, 824, 0, 1_062), FABLE: Usage(823 * 2 + 5, 0, 0, 1_612 * 2 + 7)}
+    assert rec.slots == {
+        ("2026-09-28T10:00:00Z", OPUS): Usage(*TOP_LEVEL), ("2026-09-28T10:00:00Z", FABLE): Usage(*ADVISOR),
+        ("2026-09-28T11:00:00Z", OPUS): Usage(*TOP_LEVEL), ("2026-09-28T11:00:00Z", FABLE): Usage(*ADVISOR),
+        ("2026-09-28T12:00:00Z", FABLE): Usage(5, 0, 0, 7),
+    }
+    assert rec.turns == 3
+
+
+def test_streamed_records_of_a_response_bill_its_advisor_call_once(tmp_path: Path) -> None:
+    early = with_iterations(assistant("m1", (412, 0, 0, 2), at=0), None)  # the message_start snapshot: no iterations yet
+    final = advised(at=1)
+    expected = {OPUS: Usage(*TOP_LEVEL), FABLE: Usage(*ADVISOR)}
+    assert parse_records(tmp_path / "in order", [early, final, advised(at=2)]).usage == expected
+    assert parse_records(tmp_path / "reversed", [advised(at=2), final, early]).usage == expected
+
+
+def test_two_advisor_calls_in_one_response_add_up(tmp_path: Path) -> None:
+    twice = with_iterations(assistant("m1", TOP_LEVEL), [entry(EXECUTOR[0]), entry(ADVISOR, "advisor_message", model=FABLE),
+                                                         entry(EXECUTOR[1]), entry((1_000, 0, 0, 500), "advisor_message", model=FABLE)])
+    assert parse_records(tmp_path, [twice]).usage == {OPUS: Usage(*TOP_LEVEL), FABLE: Usage(1_823, 0, 0, 2_112)}
+
+
+def test_an_advisor_call_keeps_its_cache_buckets_and_the_ttl_split(tmp_path: Path) -> None:
+    rec = parse_records(tmp_path, [advised(advisor=(100, 5_000, 300, 50), cache_creation=ttl(100, 200))])
+    assert rec.usage[FABLE] == Usage(100, 5_000, 100, 50, cache_write_1h=200)
+    assert rec.usage[OPUS] == Usage(*TOP_LEVEL)
+
+
+@pytest.mark.parametrize(("named", "expected"), [
+    (None, {OPUS: Usage(1_760 + 823, 412, 0, 531 + 1_612)}),  # no model named: the message's own, as for any other iteration
+    (7, {OPUS: Usage(*TOP_LEVEL)}),  # not a name: nobody's
+    ("", {OPUS: Usage(*TOP_LEVEL)}),
+    ("<synthetic>", {OPUS: Usage(*TOP_LEVEL)}),
+])
+def test_an_advisor_call_without_a_usable_model_never_invents_one(tmp_path: Path, named: Any, expected: dict[str, Usage]) -> None:
+    assert parse_records(tmp_path, [advised(model=named)]).usage == expected
+
+
+def test_an_advisor_call_that_used_nothing_adds_no_model(tmp_path: Path) -> None:
+    rec = parse_records(tmp_path, [advised(advisor=(0, 0, 0, 0))])
+    assert rec.usage == {OPUS: Usage(*TOP_LEVEL)} and set(model for _, model in rec.slots) == {OPUS}
+
+
+def test_only_advisor_calls_move_to_another_model(tmp_path: Path) -> None:
+    """Any other iteration that names another model stays out, as before: the first attempt of a ``fallback_message`` retry."""
+    for kind in ("message", "fallback_message", "compaction"):
+        other = with_iterations(assistant("m1", TOP_LEVEL), [entry(EXECUTOR[0]), entry(ADVISOR, kind, model=FABLE), entry(EXECUTOR[1])])
+        assert parse_records(tmp_path / kind, [other]).usage == {OPUS: Usage(*TOP_LEVEL)}
+
+
+def test_an_advisor_call_inside_a_sub_agent_transcript_is_billed_too(tmp_path: Path) -> None:
+    main = write_session(tmp_path, [user(at=0), assistant("m1", (10, 0, 0, 5), at=1)])
+    sub = main.parent / SID / "subagents" / "agent-0123456789abcdef.jsonl"
+    sub.parent.mkdir(parents=True)
+    sub.write_text(json.dumps(advised(mid="m2", at=2)) + "\n")
+    assert parse_one(main).usage == {OPUS: Usage(1_770, 412, 0, 536), FABLE: Usage(*ADVISOR)}
+
+
 # ---- cache writes by TTL ----------------------------------------------------------------------------
 def ttl(five_minute: int, one_hour: int) -> dict[str, int]:
     return {"ephemeral_5m_input_tokens": five_minute, "ephemeral_1h_input_tokens": one_hour}
