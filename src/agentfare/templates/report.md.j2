@@ -80,7 +80,7 @@ Sessions by size (tokens, tool calls, files, retries and active time), not by di
 | Session | Agent | Project | Model | Suggested | Actual | Router | Saved |
 |---|---|---|---|---|---:|---:|---:|
 {% for s in v.top %}
-| {{ s.id | md_code }} | {{ s.agent }} | {{ s.project | md_cell }} | {{ s.model | md_cell }} | {{ s.to | md_cell }} | {{ s.actual }} | {{ s.router }} | {{ s.saved }} ({{ s.ratio }} cheaper) |
+| {{ s.id | md_code }} | {{ s.agent }} | {{ s.project | md_cell }} | {{ s.model | md_cell }} | {{ s.to | md_cell }} | {{ s.actual }} | {{ s.router }} | {{ s.saved }} ({{ s.ratio }}) |
 {% endfor %}
 {% else %}
 No session with a prompt had an advised switch: the saving comes from sub-agent and background sessions, which are not listed.

@@ -385,7 +385,7 @@ def format_advice_line(a: Advice, encoding: str = "utf-8") -> str:
         if recommended >= a.actual_ucents:  # the decision is about the whole session: this part of it was cheap already
             cheaper = "not cheaper for the part inside this period"
         else:
-            cheaper = f"{ratio_str(a.actual_ucents, recommended)} cheaper" if recommended else "free"
+            cheaper = f"{ratio_str(a.actual_ucents, recommended)} cheaper" if recommended else "priced at $0 in table; excludes power, hardware and speed"
         return f"{who} {_arrow(encoding)} {a.recommended_model} would likely have handled this for ~{format_usd_compact(recommended)} ({cheaper})"
     if not a.actual_complete:
         return f"{who}: no advice, {a.note}"

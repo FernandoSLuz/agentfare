@@ -87,6 +87,12 @@ agentfare prices    # names the file in use on its first line
 
 A copy does not follow later releases, so compare it with the built-in table after an upgrade or delete it to go back to the packaged prices. Give every model `input`, `cached_input` and `output`, each a number or the word `unverified`. A model without an `input` or `output` price is left out of the dollar totals, and a missing `cached_input`, `cache_write` or `cache_write_1h` is billed at the input price (1-hour writes at the 5-minute write price first). [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) shows a full example.
 
+### Local and self-hosted models
+
+A model running on your own hardware has no per-token API bill, so people often put `0` in their override file. Local inference is not free: it uses electricity, ties up hardware you paid for, runs at the machine's own token speed and context limit, and may handle tool calls differently from the hosted model.
+
+When `advise` compares a session against a model priced at `$0` in the table, it no longer labels the switch `(free)`: it prints `priced at $0 in table; excludes power, hardware and speed` (and `$0 in table, excludes local cost` in weekly reports). If you want `advise` and `summary` to reflect an estimated local cost instead of `$0`, enter your own per-1M-token estimate in `~/.agentfare/pricing.yaml` (for example from measured machine wattage, electricity tariff, hardware amortization and observed token throughput) and record the assumptions in the row's `note`.
+
 ### A price that changed
 
 A row holds what the model costs now. When a provider changes a price, give the row the new numbers and keep what the model cost until then under `before`, with the first day of the new price:

@@ -882,3 +882,15 @@ class TestMarkdownNames:
         assert "| `@cf/meta/llama-3-8b` | 1 | no verified price | - |" in text
         assert "> - 100k tokens: `@cf/meta/llama-3-8b`: not in the price table, its spend is not counted (add it to pricing.yaml)" in text
         assert not re.search(r"(?<!`)@cf", text)
+
+
+def test_zero_priced_recommended_model_is_never_labelled_free_in_report() -> None:
+    from agentfare.commands.report import _top
+
+    [row] = _top([{
+        "short_id": "abc12345", "agent": "codex", "project": "Project A", "model": "gpt-6-astra",
+        "recommended_model": "local-qwen", "tier": "light",
+        "actual": {"ucents": 500_000_000}, "recommended": {"ucents": 0}, "saved": {"ucents": 500_000_000},
+    }])
+    assert row["ratio"] == "$0 in table, excludes local cost"
+    assert "free" not in row["ratio"].lower()
