@@ -4,7 +4,7 @@
 
 ## Fontes de preços
 
-Todos os preços foram lidos na página de preços ou do modelo do próprio provedor, em dólares americanos por milhão de tokens, na data da coluna Checked: 2026-09-30, exceto `claude-fable-5-2` e `claude-haiku-5-5`, lidos em 2026-12-07, e `claude-sonnet-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` e as sete linhas do Gemini que a página de preços do Google ainda lista (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` e `gemini-2.5-flash-lite`), lidos em 2026-12-08. O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) registra o que foi lido onde e o que é ambíguo. Três modelos não têm preço verificado, três linhas mantêm um preço anterior diante de uma mudança com data, e alguns preços trazem uma data que vai mudá-los.
+Todos os preços foram lidos na página de preços ou do modelo do próprio provedor, em dólares americanos por milhão de tokens, na data da coluna Checked: 2026-09-30, exceto `claude-fable-5-2` e `claude-haiku-5-5`, lidos em 2026-12-07, e `claude-sonnet-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemini-2.5-pro` e as sete linhas do Gemini que a página de preços do Google ainda lista (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` e `gemini-2.5-flash-lite`), lidos em 2026-12-08. O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) registra o que foi lido onde e o que é ambíguo. Três modelos não têm preço verificado, quatro linhas mantêm um preço anterior diante de uma mudança com data, e alguns preços trazem uma data que vai mudá-los.
 
 <details>
 <summary>A tabela de preços, os modelos não verificados e os preços com data</summary>
@@ -27,7 +27,7 @@ Um `-` significa que o provedor não publica um preço separado, então vale o p
 | `claude-sonnet-5-5` | 2.00 | 0.10 | 10.00 | 2.50 | 4.00 | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-08 |
 | `gemini-2.5-flash` | 0.30 | 0.03 | 2.50 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
 | `gemini-2.5-flash-lite` | 0.10 | 0.01 | 0.40 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
-| `gemini-2.5-pro` | 1.25 | 0.125 | 10.00 | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
+| `gemini-2.5-pro` | 1.50 | 0.15 | 7.50 | - | - | <https://aistudio.google.com/docs/deprecations.md> | 2026-12-08 |
 | `gemini-3-flash` | unverified | unverified | unverified | - | - | <https://ai.google.dev/gemini-api/docs/pricing> | 2026-09-30 |
 | `gemini-3-flash-preview` | 0.50 | 0.05 | 3.00 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `gemini-3-pro-preview` | unverified | unverified | unverified | - | - | <https://ai.google.dev/gemini-api/docs/deprecations> | 2026-09-30 |
@@ -61,9 +61,10 @@ Três modelos não têm preço verificado, então o gasto deles fica fora dos to
 - `gemini-3-flash` é um id que o Gemini CLI 0.60.0 usa e que a página de preços do Google não lista (ela lista `gemini-3-flash-preview`).
 - `gemini-3-pro-preview` foi desativado em 2026-03-09 e não está mais na página de preços.
 
-Três linhas mantêm um preço anterior diante de uma mudança com data:
+Quatro linhas mantêm um preço anterior diante de uma mudança com data:
 
 - `claude-sonnet-5-5`: as leituras de cache custavam $0.20 por 1M de tokens do lançamento do modelo, em 2026-09-28, até 2026-10-06, e custam $0.10 desde 2026-10-07: as notas de versão do provedor dão o dia. A linha guarda $0.10 e mantém $0.20 para os dias anteriores ([Um preço que mudou](#um-preço-que-mudou)). Uma sessão anterior a esse dia é cobrada como foi faturada, e as sessões do `agentfare demo`, que são de setembro de 2026, estão entre elas.
+- `gemini-2.5-pro`: a página de descontinuação do Google diz que a partir de 2026-12-01 os pedidos da API são redirecionados automaticamente para o Gemini 3.8 Flash nas tarifas dele. O uso até 2026-11-30 mantém $1.25 de entrada, $0.125 de leitura de cache e $10.00 de saída (as sessões do `agentfare demo` são de setembro de 2026 e não mudam); de 2026-12-01 a 2026-12-31 é cobrado a $0.75, $0.075 e $3.75; a partir de 2027-01-01 a $1.50, $0.15 e $7.50 ([Um preço que mudou](#um-preço-que-mudou)).
 - `gemini-3.6-flash`: o preço introdutório é $0.75 de entrada, $0.075 de leitura de cache e $3.75 de saída até 2026-12-31, e a página de preços do Google lista $1.50, $0.15 e $7.50 a partir de 2027-01-01. A linha guarda os preços de 2027-01-01 e mantém os introdutórios até 2026-12-31 em `before` ([Um preço que mudou](#um-preço-que-mudou)).
 - `gemini-3.8-flash`: o preço introdutório é $0.75 de entrada, $0.075 de leitura de cache e $3.75 de saída até 2026-12-31, e a página de preços do Google lista $1.50, $0.15 e $7.50 a partir de 2027-01-01. A linha guarda os preços de 2027-01-01 e mantém os introdutórios até 2026-12-31 em `before` ([Um preço que mudou](#um-preço-que-mudou)).
 

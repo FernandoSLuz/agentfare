@@ -214,7 +214,7 @@ read again on 2026-12-08"). The ids are the ones in the installed Gemini CLI 0.6
 | `gemini-3.1-flash-lite` | 0.25 | 0.025 | 1.50 | verified (text/image/video rate; shutdown 2027-05-07 at the earliest) |
 | `gemini-3.1-pro-preview` | 2.00 | 0.20 | 12.00 | verified (prompts up to 200k) |
 | `gemini-3-flash-preview` | 0.50 | 0.05 | 3.00 | verified (text/image/video rate) |
-| `gemini-2.5-pro` | 1.25 | 0.125 | 10.00 | verified (prompts up to 200k) |
+| `gemini-2.5-pro` | 1.50 | 0.15 | 7.50 | verified on 2026-12-08 (routed to `gemini-3.8-flash` since 2026-12-01: 1.25 / 0.125 / 10.00 until 2026-11-30 and 0.75 / 0.075 / 3.75 through 2026-12-31, kept under `before`) |
 | `gemini-2.5-flash` | 0.30 | 0.03 | 2.50 | verified (text/image/video rate) |
 | `gemini-2.5-flash-lite` | 0.10 | 0.01 | 0.40 | verified (text/image/video rate) |
 | `gemini-3-flash` | unverified | unverified | unverified | not on the pricing page |
@@ -442,10 +442,9 @@ Seven rows have a section on the page, and the Standard tab of each shows the pr
 
 No price changed. These seven rows now cite the Markdown view and carry the date 2026-12-08.
 
-The other six Google rows have no section on the page: `gemini-3.7-flash`, `gemini-3.5-flash`, `gemini-2.5-pro`
-and `gemini-2.5-flash`, whose prices were read there on 2026-09-30, and `gemini-3-flash` and
-`gemini-3-pro-preview`, which were `unverified` already. Nothing was read for them, so each keeps the price, the
-page and the date of its last reading, and `prices --refresh` reports them as `not-found`.
+The other six Google rows have no section on the pricing page: `gemini-2.5-pro` (see below), `gemini-3.7-flash`, `gemini-3.5-flash` and `gemini-2.5-flash`, whose prices were read there on 2026-09-30, and `gemini-3-flash` and `gemini-3-pro-preview`, which were `unverified` already.
+
+* **`gemini-2.5-pro` routed to `gemini-3.8-flash` on 2026-12-01.** Google's deprecations page (<https://aistudio.google.com/docs/deprecations.md>, read on 2026-12-08) says: "`gemini-2.5-pro` is deprecated and is no longer available to select in Google AI Studio. API requests to `gemini-2.5-pro` automatically route to the replacement model, `gemini-3.8-flash`, at Gemini 3.8 Flash rates" (effective December 1, 2026). The row holds the 2027-01-01 rates of `gemini-3.8-flash` (1.50 / 0.15 / 7.50, dated 2026-12-08) and keeps both earlier prices under `before`: 1.25 / 0.125 / 10.00 until 2026-11-30 (`until: 2026-12-01`, so September demo and fixture sessions do not change) and 0.75 / 0.075 / 3.75 through 2026-12-31 (`until: 2027-01-01`). Not measured: which model id Gemini CLI records on a redirected request. For the remaining five rows not on the pricing page, each keeps the price, page and date of its last reading, and `prices --refresh` reports all six as `not-found`.
 
 What the check still cannot tell in that view: where a sentence or a table cell of another section names a model,
 or a longer name that opens with a model's name ("Gemini 3.1 Flash Lite Image"), the prices that follow are read

@@ -268,7 +268,7 @@ def test_every_pricing_yaml_header_comment_matches_its_row(table):
 
 def test_no_other_row_of_the_packaged_table_has_an_earlier_price(table):
     """A second row with ``before`` is a price change of its own: it comes with its source, its day and its tests."""
-    assert sorted(m for m, p in table.models.items() if p.before) == ["claude-sonnet-5-5", "gemini-3.6-flash", "gemini-3.8-flash"]
+    assert sorted(m for m, p in table.models.items() if p.before) == ["claude-sonnet-5-5", "gemini-2.5-pro", "gemini-3.6-flash", "gemini-3.8-flash"]
 
 
 @pytest.mark.parametrize("model", sorted(OPENAI_5_6))
@@ -742,12 +742,28 @@ def test_the_gemini_pricing_page_confirms_the_rows_it_lists_and_names_no_other_g
     assert {model: check.status for model, check in checks_jan.items()} == dict.fromkeys(GEMINI_FLASH_2027, "confirmed")
 
 
-@pytest.mark.parametrize("model", GEMINI_NOT_ON_THE_PAGE)
+@pytest.mark.parametrize("model", [m for m in GEMINI_NOT_ON_THE_PAGE if m != "gemini-2.5-pro"])
 def test_a_gemini_row_the_pricing_page_dropped_keeps_the_date_and_the_page_of_its_last_reading(table, model):
     """`checked` is the day the price was read at `source`. The page has no section for these rows any more, so there was
     nothing to read: a date of December 2026 here would say that there was."""
     p = table.models[model]
     assert p.checked == "2026-09-30" and urlparse(p.source).hostname == "ai.google.dev"
+
+
+def test_gemini_2_5_pro_routes_to_gemini_3_8_flash_rates_since_2026_12_01(table):
+    """Google's deprecations page states that effective 2026-12-01, API requests to gemini-2.5-pro automatically route to
+    gemini-3.8-flash at Gemini 3.8 Flash rates (0.75 / 0.075 / 3.75 through 2026-12-31, 1.50 / 0.15 / 7.50 from 2027-01-01)."""
+    p = table.models["gemini-2.5-pro"]
+    assert p.source == "https://aistudio.google.com/docs/deprecations.md" and p.checked == "2026-12-08"
+    assert [earlier.until for earlier in p.before] == ["2026-12-01", "2027-01-01"]
+    nov = p.at("2026-11-30T23:45:00Z")
+    assert (nov.input, nov.cached_input, nov.output) == (Decimal("1.25"), Decimal("0.125"), Decimal("10.0"))
+    dec = p.at("2026-12-01T00:00:00Z")
+    assert (dec.input, dec.cached_input, dec.output) == (Decimal("0.75"), Decimal("0.075"), Decimal("3.75"))
+    assert p.at("2026-12-31T23:45:00Z") == dec
+    jan = p.at("2027-01-01T00:00:00Z")
+    assert jan is p and (jan.input, jan.cached_input, jan.output) == (Decimal("1.50"), Decimal("0.15"), Decimal("7.50"))
+    assert "2026-12-01" in p.note and "2027-01-01" in p.note and "gemini-3.8-flash" in p.note
 
 
 def test_every_model_has_provenance(table):

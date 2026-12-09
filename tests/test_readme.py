@@ -652,6 +652,7 @@ def test_every_figure_of_the_worked_example_and_the_narrative_is_what_the_engine
     prices = load_pricing(path=builtin_path())
     astra, sol, pro = (prices.priced(m) for m in ("gpt-6-astra", "gpt-6.1-sol", "gemini-2.5-pro"))
     assert astra and sol and pro
+    pro = pro.at(NOW)
     codex, gemini = parsed_fixture("codex").total_usage, parsed_fixture("gemini").total_usage
     assert (codex.input, codex.cache_read, codex.output) == (40_000, 60_000, 6_000)
     done = agentfare(["advise", "--all", "--json"])
