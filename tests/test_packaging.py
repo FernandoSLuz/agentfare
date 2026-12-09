@@ -15,6 +15,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 CI = ROOT / ".github" / "workflows" / "ci.yml"
+RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 pytestmark = pytest.mark.skipif(not CI.is_file(), reason="needs a checkout with .github (an installed copy has none)")
 
 
@@ -168,6 +169,44 @@ class TestWorkflow:
         candidates = " ".join(f"python{v}" for v in versions) + " python3"
         assert f'CANDIDATES="${{VERIFY_PYTHONS:-{candidates}}}"' in script, "the script tries every Python of the matrix by default"
         assert script.count(candidates) == 3, "its header names the same interpreters, in the steps and under VERIFY_PYTHONS"
+
+
+class TestReleaseWorkflow:
+    def text(self) -> str:
+        return RELEASE.read_text(encoding="utf-8")
+
+    def doc(self) -> dict[str, Any]:
+        return yaml.safe_load(self.text())
+
+    def test_every_action_is_a_full_sha_with_its_release_in_a_comment(self) -> None:
+        uses = re.findall(r"^\s*-?\s*uses:\s*(\S+)(.*)$", self.text(), re.M)
+        assert len(uses) >= 5
+        for ref, rest in uses:
+            assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", ref), f"pin {ref} to a full commit SHA"
+            assert re.fullmatch(r"\s*# v\d+\.\d+\.\d+\s*", rest), f"say which release {ref} is: '# vX.Y.Z'"
+
+    def test_it_runs_only_when_a_github_release_is_published(self) -> None:
+        doc = self.doc()
+        # PyYAML parses bare `on:` as boolean True
+        trigger = doc.get("on", doc.get(True))
+        assert trigger == {"release": {"types": ["published"]}}
+
+    def test_permissions_are_least_privilege_and_publish_uses_trusted_publishing(self) -> None:
+        doc = self.doc()
+        assert doc["permissions"] == {"contents": "read"}
+        build, publish = doc["jobs"]["build"], doc["jobs"]["publish"]
+        assert "permissions" not in build
+        checkouts = [s for s in build["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")]
+        assert checkouts and all(s.get("with", {}).get("persist-credentials") is False for s in checkouts)
+        assert publish["needs"] == "build"
+        assert publish["environment"] == "pypi"
+        assert publish["permissions"] == {"id-token": "write"}
+        assert "secrets." not in self.text()
+        assert any(str(s.get("uses", "")).startswith("pypa/gh-action-pypi-publish@") for s in publish["steps"])
+
+    def test_build_checks_that_the_tag_matches_pyproject_version(self) -> None:
+        script = "\n".join(str(s.get("run", "")) for s in self.doc()["jobs"]["build"]["steps"])
+        assert "pyproject.toml" in script and "$GITHUB_REF_NAME" in script and "python -m build" in script
 
 
 class TestOldestPython:
