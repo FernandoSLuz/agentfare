@@ -42,7 +42,8 @@ NOW = "2026-09-30T12:00:00Z"  # a Wednesday, ISO week 2026-W40 (Mon 2026-09-28 .
 # =====================================================================================================
 # THE HAND-COMPUTED NUMBERS (details and audit trail: tests/fixtures/EXPECTED.md)
 # =====================================================================================================
-# Prices, USD per 1M tokens, from src/agentfare/data/pricing.yaml (checked 2026-09-30):
+# Prices, USD per 1M tokens, from src/agentfare/data/pricing.yaml (checked 2026-09-30), as in force on the days of the fixtures
+# (cache reads of claude-sonnet-5-5 cost 0.20 until 2026-10-06; the row holds 0.10 and keeps 0.20 under `before`):
 #                       input  cache read  cache write 5m  cache write 1h  output
 #   claude-opus-5-5      4.00      0.20          5.00            8.00        20.00
 #   claude-haiku-4-5     1.00      0.10          1.25            2.00         5.00   (logged as claude-haiku-4-5-20251001)
@@ -933,6 +934,31 @@ class TestRun:
         assert "agentfare run (dry run)" in out
         assert prompt not in out  # only the length is ever shown, never the prompt
 
+    # `run` estimates at the prices of the clock, and the cache reads of claude-sonnet-5-5 cost half since 2026-10-07 (docs/PRICING-SOURCES.md).
+    # The light task until 2026-10-06: 30,000 x 2 + 600,000 x 0.20 + 25,000 x 2.50 + 7,000 x 10 = 60,000 + 120,000 + 62,500 + 70,000 = $0.3125;
+    # from 2026-10-07 on: 60,000 + 600,000 x 0.10 + 62,500 + 70,000 = 60,000 + 60,000 + 62,500 + 70,000 = $0.2525. The baseline has one price,
+    # $0.5050 on claude-opus-5-5, and its window is counted from the newest session, not from the clock: the saving is 0.5050 - 0.3125 =
+    # $0.1925 (38.1%) and then 0.5050 - 0.2525 = $0.2525 (50.0%).
+    @pytest.mark.parametrize(("now", "estimate", "saving"), [
+        (NOW, "~$0.3125", "~$0.1925 (38.1% less than the baseline)"),
+        ("2026-10-06T23:59:59Z", "~$0.3125", "~$0.1925 (38.1% less than the baseline)"),  # the last second of the earlier price
+        ("2026-10-07T00:00:00Z", "~$0.2525", "~$0.2525 (50.0% less than the baseline)"),  # the first of the price the row holds
+        ("2026-12-08T12:00:00Z", "~$0.2525", "~$0.2525 (50.0% less than the baseline)"),  # the day the row was read again
+    ])
+    def test_the_estimate_on_claude_sonnet_5_5_follows_the_day_its_cache_reads_got_cheaper(
+        self, home: Path, repo: Path, now: str, estimate: str, saving: str,
+    ) -> None:
+        out = cli(home, "run", "--dry-run", "--", "claude", "-p", "fix the typo in the README", cwd=repo, now=now).stdout
+        rows = panel(out)
+        expected = [
+            "model claude-sonnet-5-5 (router pick)",
+            f"estimate {estimate} on claude-sonnet-5-5, typical light task (no history yet)",
+            "baseline ~$0.5050 on claude-opus-5-5 (your most used claude model in the last 30 days, since 2026-08-31)",
+            f"saving {saving}",
+        ]
+        missing = [row for row in expected if not shown(row, rows)]
+        assert not missing, f"missing rows: {missing}\n{out}"
+
     @pytest.mark.parametrize(("agent", "flag", "prompt"), [
         ("claude", "-p", "refactor the billing module and migrate it to the new API"),  # heavy: claude-opus-5-5, the baseline
         ("codex", "exec", "refactor the billing module and migrate it to the new API"),  # heavy: gpt-6-astra, the baseline
@@ -1083,6 +1109,13 @@ def effective_rates(entry: dict[str, Any]) -> tuple[Decimal, ...]:
     return inp, Decimal(str(entry["cached_input"])), write, write_1h, Decimal(str(entry["output"]))
 
 
+def in_force(row: dict[str, Any], day: str = NOW[:10]) -> dict[str, Any]:
+    """What a row cost on ``day``, the day of the frozen clock, which no fixture response is later than: the entry of ``before``
+    in force then (``until`` is the first day of the next price), else the row itself. For a row of the raw pricing.yaml and
+    for a row of ``agentfare prices --json`` alike."""
+    return next((earlier for earlier in row.get("before") or [] if day < str(earlier["until"])), row)
+
+
 def generated_block(name: str) -> str:
     text = EXPECTED_MD.read_text(encoding="utf-8")
     match = re.search(rf"<!-- BEGIN generated: {name} -->\n(.*?)\n<!-- END generated: {name} -->", text, re.S)
@@ -1111,7 +1144,7 @@ class TestPriceGuard:
         for model, rates in recorded.items():
             entry = doc["models"][model]
             assert entry["input"] != "unverified" and entry["output"] != "unverified", f"{model} lost its verified price"
-            assert effective_rates(entry) == rates, f"pricing.yaml changed the price of {model}: re-verify tests/fixtures/EXPECTED.md"
+            assert effective_rates(in_force(entry)) == rates, f"pricing.yaml changed the price of {model}: re-verify tests/fixtures/EXPECTED.md"
 
     def test_the_prices_in_expected_md_are_the_literals_of_this_file(self) -> None:
         assert prices_in_expected_md() == {m: tuple(Decimal(p) for p in rates) for m, rates in PRICES.items()}
@@ -1121,7 +1154,7 @@ class TestPriceGuard:
         for model, rates in PRICES.items():
             row = shown[model]
             assert row["status"] == "verified", model
-            per_m = {k: (Decimal(v["usd"]) if v else None) for k, v in row["prices_per_mtok"].items()}
+            per_m = {k: (Decimal(v["usd"]) if v else None) for k, v in in_force(row)["prices_per_mtok"].items()}
             inp = per_m["input"]
             write = per_m["cache_write"] if per_m["cache_write"] is not None else inp
             write_1h = per_m["cache_write_1h"] if per_m["cache_write_1h"] is not None else write

@@ -81,7 +81,7 @@ Columns read: base input, base output, 5m writes, 1h writes, hits and refreshes.
 | `claude-opus-5-5` | 4 | 20 | 5 | 8 | 0.20 | verified |
 | `claude-opus-5` | 5 | 25 | 6.25 | 10 | 0.50 | verified |
 | `claude-opus-4-8` | 5 | 25 | 6.25 | 10 | 0.50 | verified |
-| `claude-sonnet-5-5` | 2 | 10 | 2.50 | 4 | 0.20 | verified |
+| `claude-sonnet-5-5` | 2 | 10 | 2.50 | 4 | 0.10 | verified on 2026-12-08 (0.20 until 2026-10-06, kept under `before`) |
 | `claude-sonnet-5` | 2 | 10 | 2.50 | 4 | 0.20 | verified |
 | `claude-haiku-5-5` | 0.10 | 0.50 | 0.125 | 0.20 | 0.01 | verified on 2026-12-07 (prompts up to 100,000 tokens) |
 | `claude-haiku-4-5` | 1 | 5 | 1.25 | 2 | 0.10 | verified |
@@ -95,7 +95,8 @@ Ambiguities and how they are handled:
 
 * **Cache reads are not always 0.1x input.** The page states 0.025x on Fable 5.1 (and Mythos 5.1) and
   0.05x on Opus 5.5; every other model tabled on 2026-09-30 uses 0.1x. Fable 5.2 is 0.025x too and Haiku 5.5
-  is 0.1x (both read on 2026-12-07). The table stores the absolute per-model numbers.
+  is 0.1x (both read on 2026-12-07). Sonnet 5.5 went from 0.1x to 0.05x on 2026-10-07 (read on 2026-12-08). The
+  table stores the absolute per-model numbers.
 * **1-hour cache writes cost 2x input and have their own column.** The page's multiplier table reads
   "5-minute cache write 1.25x, 1-hour cache write 2x, cache read 0.1x", and the model table lists both write
   columns. Claude Code logs split cache creation into `ephemeral_5m` and `ephemeral_1h` tokens, and `Usage`
@@ -341,9 +342,9 @@ in its Markdown view (the same URL with `.md`), the model overview and the depre
 
 The other rows keep their date. The same reading showed two differences that this change leaves alone:
 
-* **`claude-sonnet-5-5` cache reads.** The page now lists them at 0.05x input, $0.10; the row holds $0.20,
+* **`claude-sonnet-5-5` cache reads.** The page listed them at 0.05x input, $0.10, where the row held $0.20,
   as read on 2026-09-30. The demo data, the fixtures and the example output of the README use this model, so
-  the row is a change of its own.
+  the row was a change of its own: see "The cache read of `claude-sonnet-5-5`" below.
 * **Fast mode of Opus 4.8.** The page lists fast mode for Fable 5.2, Opus 5.5 and Opus 5 only; the note of
   `claude-opus-4-8` still names it.
 
@@ -450,6 +451,27 @@ as that model's. On 2026-12-08 that happens after the sections of `gemini-3.1-fl
 and changes nothing: the check takes the first place that shows every price of the row, and that is the row's own
 section.
 
+## The cache read of `claude-sonnet-5-5`
+
+Read on 2026-12-08. It is the first row that keeps an earlier price.
+
+* **What changed and when.** The release notes of the Claude Developer Platform
+  (<https://platform.claude.com/docs/en/release-notes/overview>), entry "October 7, 2026": "We've lowered the
+  price of prompt cache reads on Claude Sonnet 5.5 from $0.20 USD to $0.10 USD per million tokens: 0.05x the base
+  input price instead of 0.1x. Cache writes and all other prices are unchanged." The entry "September 28, 2026" of
+  the same page is the release of the model, so $0.20 was its price for nine days.
+* **What the pricing page shows.** The "Model pricing" table lists Claude Sonnet 5.5 at $2 input, $2.50 and $4
+  for the two cache writes, $0.10 for cache hits and refreshes and $10 output, and a footnote says that cache
+  hits on Claude Opus 5.5 and Claude Sonnet 5.5 are priced at 0.05x the base input price.
+* **What the row holds.** The five prices of the pricing page, dated 2026-12-08, and under `before` the five it
+  had until 2026-10-06 (`until: 2026-10-07`), which are the ones read on 2026-09-30. The release notes give the
+  day and not the hour, so the change is taken at 00:00 UTC of 2026-10-07.
+* **Why both.** With $0.10 alone, every session from before 2026-10-07 would be counted at a price it was not
+  billed at: the sessions of `agentfare demo` and the test fixtures are from September 2026, and their figures
+  are in the README, the screenshots and `tests/fixtures/EXPECTED.md`. With $0.20 alone, every cache read since
+  2026-10-07 is counted at twice its price. With both, no figure of the demo or of the fixtures changes.
+* `agentfare prices --refresh` confirms the row against the page again.
+
 ## Overriding or adding prices
 
 The built-in table is the file above. To use different prices, add a model the table lacks or price a model
@@ -531,7 +553,7 @@ that is `unverified`, put a full copy in your data directory as `~/.agentfare/pr
 3. Keep every row's `source` a page you read; use `unverified` for anything you could not read.
 4. Run `pytest tests/test_pricing_table.py`; it checks provenance, the number-versus-`unverified`
    rule (an unpriced row holds no number at all), the seeded prices, the GPT-5.6 prices, the published cache
-   multipliers (Anthropic 1.25x write, 2x one-hour write and 0.1x read with two exceptions, OpenAI 1.25x
+   multipliers (Anthropic 1.25x write, 2x one-hour write and 0.1x read but for the models named above, OpenAI 1.25x
    write, no 1-hour rate elsewhere), the dated notes, the YAML round trip and that the pricing page's Standard
    table (kept in the test as the Markdown view listed it on 2026-09-30 and on 2026-12-08) confirms every OpenAI
    row it lists with the same check `prices --refresh` runs, but for `gpt-5.6-sol` on the later date. The same
