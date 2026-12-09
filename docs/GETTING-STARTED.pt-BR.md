@@ -103,7 +103,7 @@ O `summary` soma o que você gastou. O `advise` lista as sessões em que um mode
 
 ## Requisitos e onde o AgentFare lê
 
-* Python 3.11 ou mais novo. A suíte de testes já rodou no 3.11, no 3.12 e no 3.14, e o CI cobre do 3.11 ao 3.14.
+* Python 3.11 ou mais novo. A suíte de testes já rodou no 3.11, no 3.12 e no 3.14, e o CI cobre do 3.11 ao 3.15.
 * Linux ou macOS. O CI roda em Ubuntu e macOS, e o autor só usou o AgentFare no Linux (veja as [Limitações](LIMITATIONS.pt-BR.md)).
 * Um ou mais entre Claude Code, Codex CLI ou Gemini CLI, com histórico de sessões na mesma máquina. O `agentfare run` também precisa do comando do agente no seu PATH.
 * Quatro dependências de execução: Typer, Rich, PyYAML e Jinja2. O banco de dados é o SQLite da biblioteca padrão do Python.

@@ -142,6 +142,22 @@ class TestWorkflow:
         assert {"test", "oldest-dependencies"} <= set(doc["jobs"])
         assert all(isinstance(v, str) for v in doc["jobs"]["test"]["strategy"]["matrix"]["python-version"])
 
+    def test_the_matrix_the_classifiers_the_guide_and_the_fresh_clone_script_name_the_same_pythons(self) -> None:
+        """A Python version is supported when CI runs the suite on it. So the matrix, the classifiers of `pyproject.toml`, the
+        sentence of the getting-started guide and the interpreters `scripts/verify_fresh_clone.sh` looks for go together: a
+        version added to one of them and not to the others fails here."""
+        versions = workflow()["jobs"]["test"]["strategy"]["matrix"]["python-version"]
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        classified = [m[1] for c in project["classifiers"] if (m := re.fullmatch(r"Programming Language :: Python :: (3\.\d+)", c))]
+        assert versions == classified, "the CI matrix and the classifiers list the same Python versions, oldest first"
+        oldest, newest = versions[0], versions[-1]
+        assert f"and CI covers {oldest} to {newest}." in (ROOT / "docs" / "GETTING-STARTED.md").read_text(encoding="utf-8")
+        assert f"e o CI cobre do {oldest} ao {newest}." in (ROOT / "docs" / "GETTING-STARTED.pt-BR.md").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "verify_fresh_clone.sh").read_text(encoding="utf-8")
+        candidates = " ".join(f"python{v}" for v in versions) + " python3"
+        assert f'CANDIDATES="${{VERIFY_PYTHONS:-{candidates}}}"' in script, "the script tries every Python of the matrix by default"
+        assert script.count(candidates) == 3, "its header names the same interpreters, in the steps and under VERIFY_PYTHONS"
+
 
 class TestOldestPython:
     """CI runs the suite on Python 3.11, and `pyproject.toml` promises it. Python 3.12 allows an f-string to reuse its own quote,
