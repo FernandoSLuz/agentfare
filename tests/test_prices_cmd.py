@@ -616,6 +616,350 @@ def test_markdown_is_read_as_text_with_tables_links_and_emphasis_flattened() -> 
     assert pricefetch.extract_text(md, "text/markdown") == "## Grok grok-4.7\n| Type | Price |\n| Input | $2.00 / 1M tokens |"
 
 
+# ---- Markdoc: the Markdown with tags that the Gemini pricing page is written in ------------------------------------------
+# Three pieces of https://aistudio.google.com/docs/pricing.md as it was served on 2026-12-08, with nothing changed but the
+# spaces that end some lines (a Markdown line break) and the lines left out: the section of Gemini 3.8 Flash down to the end
+# of its Batch tab, the one of Gemini 3.8 Flash TTS down to the end of its Standard tab, and the head and the Standard table
+# of Gemini 3.1 Pro Preview without its two rows about grounding.
+GEMINI_FLASH_2026_12 = """\
+## Gemini 3.8 Flash  {% id="gemini-3.8-flash" %}
+
+{% two-column-layout %}
+  {% left-column class="center-vertically" %}
+  *[`gemini-3.8-flash`](/docs/models/gemini-3.8-flash)*
+
+  {% /left-column %}
+
+  {% right-column class="center-vertically right-align" %}
+  {% button href="https://aistudio.google.com/prompts/new_chat?model=gemini-3.8-flash" variant="ais" %}
+  Try it in Google AI Studio
+
+  {% /button %}
+
+  {% /right-column %}
+
+{% /two-column-layout %}
+
+{% hr /%}
+
+Our most intelligent Flash model, engineered for long-horizon software
+engineering, autonomous agents, and complex enterprise workflows.
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * $0.75 through December 31, 2026.
+  $1.50 starting January 1, 2027.
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * $3.75 through December 31, 2026.
+  $7.50 starting January 1, 2027.
+
+  ---
+
+  * Context caching price
+  * Free of charge
+  * $0.075 through December 31, 2026.
+  $0.15 starting January 1, 2027.
+  $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.
+  $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.
+
+  ---
+
+  * Grounding with Google Search
+  * Not available
+  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),
+  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).
+
+  ---
+
+  * Grounding with Google Maps
+  * Not available
+  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000
+  search queries.
+
+  ---
+
+  * Used to improve our products
+  * [Yes](/docs/terms)
+  * [No](/docs/terms)
+  {% /table %}
+
+  {% /tab %}
+
+  {% tab title="Batch" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Not available
+  * $0.375 through December 31, 2026.
+  $0.75 starting January 1, 2027.
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Not available
+  * $1.875 through December 31, 2026.
+  $3.75 starting January 1, 2027.
+
+  ---
+
+  * Context caching price
+  * Not available
+  * $0.0375 through December 31, 2026.
+  $0.075 starting January 1, 2027.
+  $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.
+  $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.
+
+  ---
+
+  * Used to improve our products
+  * [Yes](/docs/terms)
+  * [No](/docs/terms)
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+"""
+
+GEMINI_FLASH_TTS_2026_12 = """\
+## Gemini 3.8 Flash TTS  {% id="gemini-3.8-flash-tts" %}
+
+{% two-column-layout %}
+  {% left-column %}
+  *[`gemini-3.8-flash-tts`](/docs/models/gemini-3.8-flash-tts)*
+
+  {% /left-column %}
+
+  {% right-column %}
+  {% button class="right-align" href="https://aistudio.google.com/prompts/new_chat?model=gemini-3.8-flash-tts" variant="ais" %}
+  Try it in Google AI Studio
+
+  {% /button %}
+
+  {% /right-column %}
+
+{% /two-column-layout %}
+
+{% hr /%}
+
+Our 3.8 Flash Text-to-Speech audio model engineered for studio-grade voice fidelity, expressive acting, and long-form stability.
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * $0.50 (text) through December 31, 2026.
+  $1.00 (text) starting January 1, 2027.
+
+  ---
+
+  * Output price
+  * Free of charge
+  * $9.00 (audio) through December 31, 2026.
+  $18.00 (audio) starting January 1, 2027.
+  Equivalent to $0.00225 per 10s audio{% sup /%} through December 31, 2026.
+  Equivalent to $0.0045 per 10s audio{% sup /%} starting January 1, 2027.
+
+  ---
+
+  * Used to improve our products
+  * [Yes](/docs/terms)
+  * [No](/docs/terms)
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+"""
+
+GEMINI_PRO_2026_12 = """\
+## Gemini 3.1 Pro Preview  {% id="gemini-3.1-pro-preview" %}
+
+{% two-column-layout %}
+  {% left-column class="center-vertically" %}
+  *[`gemini-3.1-pro-preview`](/docs/models/gemini-3.1-pro-preview) and
+    [`gemini-3.1-pro-preview-customtools`](/docs/models/gemini-3.1-pro-preview#gemini-31-pro-preview-customtools)*
+
+  {% /left-column %}
+
+  {% right-column class="center-vertically right-align" %}
+  {% button href="https://aistudio.google.com/prompts/new_chat?model=gemini-3.1-pro-preview" variant="ais" %}
+  Try it in Google AI Studio
+
+  {% /button %}
+
+  {% /right-column %}
+
+{% /two-column-layout %}
+
+{% hr /%}
+
+Our 3rd generation Pro model, built for multimodal understanding, agentic
+capabilities, and vibe-coding.
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Not available
+  * $2.00, prompts <= 200k tokens
+  $4.00, prompts > 200k tokens
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Not available
+  * $12.00, prompts <= 200k tokens
+  $18.00, prompts > 200k
+
+  ---
+
+  * Context caching price
+  * Not available
+  * $0.20, prompts <= 200k tokens
+  $0.40, prompts > 200k
+  $4.50 / 1,000,000 tokens per hour (storage price)
+
+  ---
+
+  * Used to improve our products
+  * Not available
+  * [No](/docs/terms)
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+"""
+GEMINI_FLASH_ROW = {"input": "0.75", "cached_input": "0.075", "output": "3.75"}
+
+
+def gemini(prices: dict[str, str], model: str = "gemini-3.8-flash") -> pricing.PriceTable:
+    return parse_pricing({"models": {model: prices}})
+
+
+def checked(page: str, table: pricing.PriceTable) -> pricefetch.ModelCheck:
+    (model,) = table.models
+    return pricefetch.check_page(pricefetch.extract_text(page, "text/markdown"), table, [model])[model]
+
+
+def test_a_markdoc_table_is_read_row_by_row_and_a_tab_title_is_its_caption() -> None:
+    lines = pricefetch.extract_text(GEMINI_FLASH_2026_12, "text/markdown").split("\n")
+    standard, batch = lines.index("Standard"), lines.index("Batch")
+    assert lines[standard + 1 : standard + 5] == [
+        "Feature | Free Tier | Paid Tier, per 1M tokens in USD",
+        "Input price | Free of charge | $0.75 through December 31, 2026. $1.50 starting January 1, 2027.",
+        "Output price (including thinking tokens) | Free of charge | $3.75 through December 31, 2026. $7.50 starting January 1, 2027.",
+        "Context caching price | Free of charge | $0.075 through December 31, 2026. $0.15 starting January 1, 2027. "
+        "$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. "
+        "$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.",
+    ]
+    assert lines[batch - 1] == "Used to improve our products | Yes | No"  # the last row of the table above, and nothing after it
+    assert lines[batch + 1 : batch + 3] == [
+        "Feature | Free Tier | Paid Tier, per 1M tokens in USD",
+        "Input price | Not available | $0.375 through December 31, 2026. $0.75 starting January 1, 2027.",
+    ]
+
+
+def test_a_markdoc_heading_is_read_as_its_id_and_every_other_tag_is_dropped_with_what_it_holds() -> None:
+    text = pricefetch.extract_text(GEMINI_FLASH_2026_12, "text/markdown")
+    assert text.split("\n")[:3] == ["## gemini-3.8-flash", "*gemini-3.8-flash*", "Try it in Google AI Studio"]
+    assert "{%" not in text and "%}" not in text
+    assert "new_chat" not in text and "center-vertically" not in text  # the link of the button and the class of a column
+    assert pricefetch.extract_text('### Batch {% id="batch" %} and more', "text/markdown") == "### Batch and more"  # the id does not end the line: not read as one
+
+
+def test_the_gemini_page_confirms_the_standard_price_and_not_the_batch_one() -> None:
+    check = checked(GEMINI_FLASH_2026_12, gemini(GEMINI_FLASH_ROW))
+    assert check.status == pricefetch.CONFIRMED
+    assert {c.field: (str(c.page), c.found) for c in check.fields} == {field: (value, True) for field, value in GEMINI_FLASH_ROW.items()}
+    halved = checked(GEMINI_FLASH_2026_12, gemini({"input": "0.375", "cached_input": "0.0375", "output": "1.875"}))  # its Batch tab
+    assert halved.status == pricefetch.CHANGED
+    assert {c.field: (str(c.page), c.found) for c in halved.fields} == {field: (value, False) for field, value in GEMINI_FLASH_ROW.items()}
+    later = checked(GEMINI_FLASH_2026_12, gemini({"input": "1.50", "cached_input": "0.15", "output": "7.50"}))  # the price from 2027-01-01
+    assert later.status == pricefetch.CHANGED and [str(c.page) for c in later.fields] == ["0.75", "0.075", "3.75"]
+
+
+def test_a_section_with_a_longer_name_is_not_read_for_the_model_it_opens_with() -> None:
+    """ "Gemini 3.8 Flash TTS" opens with the name of Gemini 3.8 Flash, and its table has an input and an output price. The
+    heading says which model the section is about in its id, and so does the line under it."""
+    assert pricefetch.extract_text(GEMINI_FLASH_TTS_2026_12, "text/markdown").split("\n")[:2] == ["## gemini-3.8-flash-tts", "*gemini-3.8-flash-tts*"]
+    check = checked(GEMINI_FLASH_TTS_2026_12, gemini(GEMINI_FLASH_ROW))
+    assert check.status == pricefetch.NOT_FOUND and check.detail.startswith("not named on this page") and not check.nearby
+    own = checked(GEMINI_FLASH_TTS_2026_12, gemini({"input": "0.50", "output": "9.00"}, "gemini-3.8-flash-tts"))
+    assert own.status == pricefetch.CONFIRMED
+    both = pricefetch.extract_text(GEMINI_FLASH_TTS_2026_12 + GEMINI_FLASH_2026_12, "text/markdown")  # the longer name first
+    table = gemini(GEMINI_FLASH_ROW)
+    assert pricefetch.check_page(both, table, ["gemini-3.8-flash"])["gemini-3.8-flash"].status == pricefetch.CONFIRMED
+
+
+def test_a_cell_with_two_prices_gives_the_first_one() -> None:
+    """Gemini 3.1 Pro Preview has a price up to 200k prompt tokens and one above, in the same cell on two lines. The table
+    keeps the first, and the id of the model is the first of two on a line that wraps."""
+    lines = pricefetch.extract_text(GEMINI_PRO_2026_12, "text/markdown").split("\n")
+    assert lines[:3] == ["## gemini-3.1-pro-preview", "*gemini-3.1-pro-preview and", "gemini-3.1-pro-preview-customtools*"]
+    assert "Input price | Not available | $2.00, prompts <= 200k tokens $4.00, prompts > 200k tokens" in lines
+    row = {"input": "2.00", "cached_input": "0.20", "output": "12.00"}
+    check = checked(GEMINI_PRO_2026_12, gemini(row, "gemini-3.1-pro-preview"))
+    assert check.status == pricefetch.CONFIRMED and [str(c.page) for c in check.fields] == ["2.00", "0.20", "12.00"]
+    above = checked(GEMINI_PRO_2026_12, gemini({"input": "4.00", "cached_input": "0.40", "output": "18.00"}, "gemini-3.1-pro-preview"))
+    assert above.status == pricefetch.CHANGED and [str(c.page) for c in above.fields] == ["2.00", "0.20", "12.00"]
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        pytest.param("{% table %}\n* a\n* b\n---\n* c\n  more\n\n  and more\n* d\n{% /table %}\nafter", ["a | b", "c more and more | d", "after"], id="a-cell-on-several-lines"),
+        pytest.param("{% table %}\n---\n\n---\n* a\n* \n*\n* b\n---\n{% /table %}", ["a | | | b"], id="empty-rows-and-empty-cells"),
+        pytest.param("{% table %}\nloose\n* a | b\n* c{% sup %}*{% /sup %}\n", ["loose | a b | c*"], id="never-closed-and-a-bar-in-a-cell"),
+        pytest.param("* a\n* b\n---\n{% hr /%}\n* c", ["* a", "* b", "* c"], id="a-list-outside-a-table-stays-a-list"),
+        pytest.param('  {% tab title="Batch" %}\n{% table %}\n* a\n{% /table %}\n{% /tab %}', ["Batch", "a"], id="tab-title"),
+        pytest.param('## Name {% id="x-1" %}\n# Other {% id="y" %} tail\nName {% id="z" %}', ["## x-1", "# Other tail", "Name"], id="only-a-heading-is-read-as-its-id"),
+        pytest.param("{% table %}\n* a\n* " + "x" * 2000 + "\n* b\n{% /table %}", ["a", "* " + "x" * 2000, "* b"], id="a-line-too-long-ends-the-table"),
+        pytest.param("a {% unclosed\nb %} c {% x %}d{% y", ["a {% unclosed", "b %} c d{% y"], id="a-tag-is-on-one-line"),
+    ],
+)
+def test_markdoc_is_read_line_by_line(page: str, expected: list[str]) -> None:
+    assert pricefetch.extract_text(page, "text/markdown").split("\n") == expected
+
+
+def test_a_page_without_markdoc_tags_is_read_as_before() -> None:
+    page = "## Name\n\n* Input price\n* $2.00 / 1M tokens\n---\n| a | b |\n"
+    assert pricefetch.extract_text(page, "text/markdown") == "## Name\n* Input price\n* $2.00 / 1M tokens\n| a | b |"
+    assert pricefetch.extract_text("<p>{% table %}</p><p>* a</p><p>* b</p><p>{% /table %}</p>") == "{% table %}\n* a\n* b\n{% /table %}"  # HTML is not Markdoc
+
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
@@ -1038,6 +1382,15 @@ def seconds(work: Any) -> float:
         pytest.param("-" * 200_000 + "x", "text/markdown", id="dashes"),  # a line of dashes that is not a table rule
         pytest.param("[" * 200_000, "text/markdown", id="open-brackets"),  # link text that never closes
         pytest.param("[a" * 100_000 + "]", "text/plain", id="one-close"),
+        pytest.param("{% " * 300_000, "text/markdown", id="markdoc-tags-that-never-close"),  # one line
+        pytest.param(("{% " * 300 + "\n") * 3_000, "text/markdown", id="markdoc-tags-that-never-close-on-every-line"),
+        pytest.param(("%} " + "{% " * 300 + "\n") * 3_000, "text/markdown", id="markdoc-a-close-before-every-open"),
+        pytest.param("{% table %}\n" + "* a\n" * 300_000, "text/markdown", id="markdoc-one-row-of-endless-cells"),
+        pytest.param("{% table %}\n" + "* a\n---\n" * 150_000, "text/markdown", id="markdoc-endless-rows"),
+        pytest.param("{% table %}\n* a\n" + "b\n" * 1_500_000, "text/markdown", id="markdoc-one-cell-of-endless-lines"),
+        pytest.param(("# " + '{% id="' * 130 + "\n") * 3_000, "text/markdown", id="markdoc-heading-ids-that-never-close"),
+        pytest.param(('{% tab title="' * 70 + "\n") * 3_000, "text/markdown", id="markdoc-tab-titles-that-never-close"),
+        pytest.param(("{% " + " " * 900 + "\n") * 3_000, "text/markdown", id="markdoc-spaces-after-an-open"),
     ],
 )
 def test_reading_markdown_stays_linear_on_hostile_lines(body: str, kind: str) -> None:

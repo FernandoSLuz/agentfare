@@ -149,14 +149,14 @@ models:
     checked: 2026-09-30
     note: Text, image and video rates; audio input costs 1.00 (cached 0.10). Output includes thinking tokens; cache storage is billed hourly and not modelled. Not deprecated, but Google limits access to the 2.5 models to users who already used them; no shutdown date announced.
 
-  # gemini-2.5-flash-lite | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
+  # gemini-2.5-flash-lite | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-2.5-flash-lite:
     provider: google
     input: 0.10
     cached_input: 0.01
     output: 0.40
-    source: https://ai.google.dev/gemini-api/docs/pricing
-    checked: 2026-09-30
+    source: https://aistudio.google.com/docs/pricing.md
+    checked: 2026-12-08
     note: Text, image and video rates; audio input costs 0.30 (cached 0.03). Output includes thinking tokens; cache storage is billed hourly and not modelled. Not deprecated, but Google limits access to the 2.5 models to users who already used them; no shutdown date announced.
 
   # gemini-2.5-pro | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
@@ -179,14 +179,14 @@ models:
     checked: 2026-09-30
     note: Id the Gemini CLI 0.60.0 bundle uses as its secondary Flash model. The pricing page does not list it (it lists gemini-3-flash-preview), so no price is verified.
 
-  # gemini-3-flash-preview | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
+  # gemini-3-flash-preview | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3-flash-preview:
     provider: google
     input: 0.50
     cached_input: 0.05
     output: 3.00
-    source: https://ai.google.dev/gemini-api/docs/pricing
-    checked: 2026-09-30
+    source: https://aistudio.google.com/docs/pricing.md
+    checked: 2026-12-08
     note: Text, image and video rates; audio input costs 1.00 (cached 0.10). Output includes thinking tokens; cache storage is billed hourly and not modelled. The deprecations page announces no shutdown date and recommends gemini-3.6-flash as its replacement.
 
   # gemini-3-pro-preview | source: https://ai.google.dev/gemini-api/docs/deprecations | checked: 2026-09-30
@@ -199,24 +199,24 @@ models:
     checked: 2026-09-30
     note: Shut down on 2026-03-09 (replacement gemini-3.1-pro-preview) and no longer on the pricing page, so its last price cannot be verified.
 
-  # gemini-3.1-flash-lite | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
+  # gemini-3.1-flash-lite | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3.1-flash-lite:
     provider: google
     input: 0.25
     cached_input: 0.025
     output: 1.50
-    source: https://ai.google.dev/gemini-api/docs/pricing
-    checked: 2026-09-30
+    source: https://aistudio.google.com/docs/pricing.md
+    checked: 2026-12-08
     note: Text, image and video rates; audio input costs 0.50 (cached 0.05). Output includes thinking tokens; cache storage is billed hourly and not modelled. The deprecations page lists a shutdown on 2027-05-07 at the earliest, replacement gemini-3.5-flash-lite; re-check this row then.
 
-  # gemini-3.1-pro-preview | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
+  # gemini-3.1-pro-preview | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3.1-pro-preview:
     provider: google
     input: 2.0
     cached_input: 0.20
     output: 12.0
-    source: https://ai.google.dev/gemini-api/docs/pricing
-    checked: 2026-09-30
+    source: https://aistudio.google.com/docs/pricing.md
+    checked: 2026-12-08
     note: Rates for prompts up to 200k tokens; above that the page lists 4.00 / 0.40 / 18.00. Output includes thinking tokens; cache storage is billed hourly and not modelled.
 
   # gemini-3.5-flash | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
@@ -229,24 +229,24 @@ models:
     checked: 2026-09-30
     note: Output includes thinking tokens; cache storage is billed hourly and not modelled.
 
-  # gemini-3.5-flash-lite | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
+  # gemini-3.5-flash-lite | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3.5-flash-lite:
     provider: google
     input: 0.30
     cached_input: 0.03
     output: 2.50
-    source: https://ai.google.dev/gemini-api/docs/pricing
-    checked: 2026-09-30
+    source: https://aistudio.google.com/docs/pricing.md
+    checked: 2026-12-08
     note: Output includes thinking tokens; cache storage is billed hourly and not modelled.
 
-  # gemini-3.6-flash | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
+  # gemini-3.6-flash | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3.6-flash:
     provider: google
     input: 0.75
     cached_input: 0.075
     output: 3.75
-    source: https://ai.google.dev/gemini-api/docs/pricing
-    checked: 2026-09-30
+    source: https://aistudio.google.com/docs/pricing.md
+    checked: 2026-12-08
     note: Introductory price valid through 2026-12-31; from 2027-01-01 the page lists 1.50 / 0.15 / 7.50. Output includes thinking tokens; cache storage is billed hourly and not modelled.
 
   # gemini-3.7-flash | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
@@ -259,14 +259,14 @@ models:
     checked: 2026-09-30
     note: Introductory price valid through 2026-12-31; from 2027-01-01 the page lists 1.50 / 0.15 / 7.50. Output includes thinking tokens; cache storage is billed hourly and not modelled.
 
-  # gemini-3.8-flash | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
+  # gemini-3.8-flash | source: https://aistudio.google.com/docs/pricing.md | checked: 2026-12-08
   gemini-3.8-flash:
     provider: google
     input: 0.75
     cached_input: 0.075
     output: 3.75
-    source: https://ai.google.dev/gemini-api/docs/pricing
-    checked: 2026-09-30
+    source: https://aistudio.google.com/docs/pricing.md
+    checked: 2026-12-08
     note: Introductory price valid through 2026-12-31; from 2027-01-01 the page lists 1.50 / 0.15 / 7.50. Output includes thinking tokens; cache storage is billed hourly and not modelled.
 
   # gpt-5.6-luna | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-09-30

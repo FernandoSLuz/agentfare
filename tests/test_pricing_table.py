@@ -23,6 +23,7 @@ OFFICIAL_HOSTS = {
     "docs.claude.com",
     "claude.com",
     "ai.google.dev",
+    "aistudio.google.com",  # permanent (301) redirect target of ai.google.dev/gemini-api/docs/...
     "docs.x.ai",
 }
 PROVIDERS = {"openai", "anthropic", "google", "xai"}
@@ -267,6 +268,318 @@ def test_gpt_5_6_ids_are_not_the_gpt_6_models(table):
         assert table.resolve(f"gpt-5.6-{family}") == f"gpt-5.6-{family}"
         assert table.resolve(f"gpt-6-{family}") == f"gpt-6-{family}"
         assert table.models[f"gpt-5.6-{family}"].input != table.models[f"gpt-6-{family}"].input
+
+
+# The page the Google rows cite draws its tables with JavaScript since then: read without it, it names no model. Its Markdown
+# view is written in Markdoc. Below, the heading and the Standard tab of each section that is a row of the table, as
+# https://aistudio.google.com/docs/pricing.md was served on 2026-12-08, with nothing changed but the spaces that end some
+# lines and the lines left out: the head of each section, the rows about grounding and data use, and the other tabs.
+GOOGLE_PRICING_MD = "https://aistudio.google.com/docs/pricing.md"
+GEMINI_STANDARD_TABS_2026_12 = """\
+## Gemini 3.8 Flash  {% id="gemini-3.8-flash" %}
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * $0.75 through December 31, 2026.
+  $1.50 starting January 1, 2027.
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * $3.75 through December 31, 2026.
+  $7.50 starting January 1, 2027.
+
+  ---
+
+  * Context caching price
+  * Free of charge
+  * $0.075 through December 31, 2026.
+  $0.15 starting January 1, 2027.
+  $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.
+  $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.
+
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+
+## Gemini 3.6 Flash  {% id="gemini-3.6-flash" %}
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * $0.75 through December 31, 2026.
+  $1.50 starting January 1, 2027.
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * $3.75 through December 31, 2026.
+  $7.50 starting January 1, 2027.
+
+  ---
+
+  * Context caching price
+  * Free of charge
+  * $0.075 through December 31, 2026.
+  $0.15 starting January 1, 2027.
+  $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.
+  $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.
+
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+
+## Gemini 3.5 Flash-Lite  {% id="gemini-3.5-flash-lite" %}
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * $0.30 (text / image / video / audio)
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * $2.50
+
+  ---
+
+  * Context caching price
+  * Not available
+  * $0.03
+  $1.00 / 1,000,000 tokens per hour (storage price)
+
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+
+## Gemini 3.1 Pro Preview  {% id="gemini-3.1-pro-preview" %}
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Not available
+  * $2.00, prompts <= 200k tokens
+  $4.00, prompts > 200k tokens
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Not available
+  * $12.00, prompts <= 200k tokens
+  $18.00, prompts > 200k
+
+  ---
+
+  * Context caching price
+  * Not available
+  * $0.20, prompts <= 200k tokens
+  $0.40, prompts > 200k
+  $4.50 / 1,000,000 tokens per hour (storage price)
+
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+
+## Gemini 3.1 Flash-Lite  {% id="gemini-3.1-flash-lite" %}
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * $0.25 (text / image / video)
+  $0.50 (audio)
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * $1.50
+
+  ---
+
+  * Context caching price
+  * Not available
+  * $0.025 (text / image / video)
+  $0.05 (audio)
+  $1.00 / 1,000,000 tokens per hour (storage price)
+
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+
+## Gemini 3 Flash Preview  {% id="gemini-3-flash-preview" %}
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * $0.50 (text / image / video)
+  $1.00 (audio)
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * $3.00
+
+  ---
+
+  * Context caching price
+  * Free of charge
+  * $0.05 (text / image / video)
+  $0.10 (audio)
+  $1.00 / 1,000,000 tokens per hour (storage price)
+
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+
+## Gemini 2.5 Flash-Lite  {% id="gemini-2.5-flash-lite" %}
+
+{% tabs %}
+  {% tab title="Standard" %}
+  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price (text, image, video)
+  * Free of charge
+  * $0.10 (text / image / video)
+  $0.30 (audio)
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * $0.40
+
+  ---
+
+  * Context caching price
+  * Not available
+  * $0.01 (text / image / video)
+  $0.03 (audio)
+  $1.00 / 1,000,000 tokens per hour (storage price)
+
+  {% /table %}
+
+  {% /tab %}
+
+{% /tabs %}
+"""
+
+# What those tabs show for the rows of the table: input, cached input and output. No price changed on that reading.
+GEMINI_2026_12 = {
+    "gemini-3.8-flash": ("0.75", "0.075", "3.75"),  # "through December 31, 2026"
+    "gemini-3.6-flash": ("0.75", "0.075", "3.75"),  # the same
+    "gemini-3.5-flash-lite": ("0.30", "0.03", "2.50"),
+    "gemini-3.1-pro-preview": ("2.0", "0.20", "12.0"),  # "prompts <= 200k tokens"
+    "gemini-3.1-flash-lite": ("0.25", "0.025", "1.50"),  # text, image and video
+    "gemini-3-flash-preview": ("0.50", "0.05", "3.00"),  # text, image and video
+    "gemini-2.5-flash-lite": ("0.10", "0.01", "0.40"),  # text, image and video
+}
+# Google rows with no section on that page. Nothing was read for them on 2026-12-08, so each keeps its last reading.
+GEMINI_NOT_ON_THE_PAGE = ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3-flash", "gemini-3-pro-preview", "gemini-3.5-flash", "gemini-3.7-flash"]
+
+
+def test_every_google_row_is_one_the_pricing_page_lists_or_one_it_dropped(table):
+    assert {name for name, p in table.models.items() if p.provider == "google"} == {*GEMINI_2026_12, *GEMINI_NOT_ON_THE_PAGE}
+    sections = [line.split('"')[1] for line in GEMINI_STANDARD_TABS_2026_12.splitlines() if line.startswith("## ")]
+    assert sections == list(GEMINI_2026_12)
+
+
+@pytest.mark.parametrize("model", sorted(GEMINI_2026_12))
+def test_the_gemini_rows_the_pricing_page_lists_were_read_again_in_december_2026(table, model):
+    p = table.models[model]
+    assert (p.input, p.cached_input, p.output) == tuple(Decimal(v) for v in GEMINI_2026_12[model])
+    assert p.provider == "google" and p.unverified_fields == () and p.cache_write is None and p.cache_write_1h is None
+    assert p.source == GOOGLE_PRICING_MD and p.checked == "2026-12-08"
+    assert table.priced(model) is p
+
+
+def test_the_gemini_pricing_page_confirms_the_rows_it_lists_and_names_no_other_google_row(table):
+    """Read with the check `prices --refresh` runs. A row with a shorter name is not read in the section of a longer one:
+    gemini-3.5-flash under gemini-3.5-flash-lite, gemini-3-flash under gemini-3-flash-preview, gemini-2.5-flash under
+    gemini-2.5-flash-lite."""
+    page = extract_text(GEMINI_STANDARD_TABS_2026_12, "text/markdown")
+    checks = check_page(page, table, [*GEMINI_2026_12, *GEMINI_NOT_ON_THE_PAGE])
+    assert {model: check.status for model, check in checks.items()} == {
+        **dict.fromkeys(GEMINI_2026_12, "confirmed"),
+        **dict.fromkeys(GEMINI_NOT_ON_THE_PAGE, "not_found"),
+    }
+    assert all(checks[model].detail.startswith("not named on this page") for model in GEMINI_NOT_ON_THE_PAGE)
+
+
+@pytest.mark.parametrize("model", GEMINI_NOT_ON_THE_PAGE)
+def test_a_gemini_row_the_pricing_page_dropped_keeps_the_date_and_the_page_of_its_last_reading(table, model):
+    """`checked` is the day the price was read at `source`. The page has no section for these rows any more, so there was
+    nothing to read: a date of December 2026 here would say that there was."""
+    p = table.models[model]
+    assert p.checked == "2026-09-30" and urlparse(p.source).hostname == "ai.google.dev"
 
 
 def test_every_model_has_provenance(table):

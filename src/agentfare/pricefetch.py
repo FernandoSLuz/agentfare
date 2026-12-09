@@ -337,11 +337,76 @@ def _clean_line(line: str) -> str:
     return _MD_LINK.sub(r"\1", line).replace("**", "").replace("__", "").replace("`", "")
 
 
+# Markdoc, the Markdown with tags that the Gemini pricing page is written in ("{% table %}", "{% tab title=... %}").
+MARKDOC_LINE_CHARS = 1000  # a line of that page has a few hundred characters: a longer one is not read for tags
+_MARKDOC_TABLE = re.compile(r"\{%\s*(/?)table\s*%\}")
+_MARKDOC_TAB = re.compile(r'\{%\s*tab\s+title="([^"\n]{1,80})"')
+_MARKDOC_ID = re.compile(r'(#{1,6})\s[^\n]*\{%\s*id="([^"\s]{1,100})"\s*%\}')
+
+
+def _without_tags(line: str) -> str:
+    """``line`` without its Markdoc tags, found with two plain searches each: a line of unclosed "{%" is read once."""
+    kept, at = [], 0
+    while (start := line.find("{%", at)) >= 0 and (end := line.find("%}", start + 2)) >= 0:
+        kept.append(line[at:start])
+        at = end + 2
+    kept.append(line[at:])
+    return "".join(kept)
+
+
+def _markdoc(lines: list[str]) -> list[str]:
+    """A Markdoc page as the lines the rest of this module reads.
+
+    * A table is a list between ``{% table %}`` and ``{% /table %}``: an item (``* Input price``) is a cell, a line of
+      dashes ends the row and any other line continues the cell above it. Each row becomes one line with its cells
+      between bars, like the row of a Markdown table.
+    * ``{% tab title="Batch" %}`` becomes the line ``Batch``, which is the caption of the table under it.
+    * A heading that carries ``{% id="gemini-3.8-flash-tts" %}`` is read as that id. It is the page's own name for the
+      section, and it is exact where the display name is not: "Gemini 3.8 Flash TTS" opens with another model's name.
+    * Every other tag is dropped with all it holds (the link of a button names a model too).
+    """
+    out: list[str] = []
+    cells: list[list[str]] | None = None  # the row being read, inside a table: the lines of each of its cells
+
+    def end_row() -> None:
+        if cells:
+            out.append(" | ".join(" ".join(cell) for cell in cells))
+            cells.clear()
+
+    for raw in lines:
+        if len(raw) > MARKDOC_LINE_CHARS or (cells is None and "{%" not in raw):
+            end_row()
+            cells = None
+            out.append(raw)
+            continue
+        if table := _MARKDOC_TABLE.search(raw):
+            end_row()
+            cells = None if table[1] else []
+            continue
+        if cells is None:
+            heading, tab = _MARKDOC_ID.fullmatch(raw.strip()), _MARKDOC_TAB.search(raw)
+            out.append(f"{heading[1]} {heading[2]}" if heading else tab[1] if tab else _without_tags(raw))
+            continue
+        text = _without_tags(raw).replace("|", " ").strip()
+        if text and not text.strip("-"):
+            end_row()
+        elif text.startswith("* ") or text == "*":
+            cells.append([text[1:].strip()])
+        elif text and cells:
+            cells[-1].append(text)
+        elif text:
+            cells.append([text])
+    end_row()
+    return out
+
+
 def extract_text(body: str, content_type: str = "text/html") -> str:
     """Visible text of an HTML page, or of a markdown/plain-text one: scripts, styles and tags dropped, entities
-    decoded, one line per block (a table row is one line)."""
+    decoded, one line per block (a table row is one line, and so is a row of a Markdoc table)."""
     if content_type in _PLAIN_TYPES:
         lines = unescape(body).splitlines()
+        if "{%" in body:
+            lines = _markdoc(lines)
     else:
         parser = _TextExtractor()
         parser.feed(body)
