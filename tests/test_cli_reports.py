@@ -85,7 +85,10 @@ models:
      before: [{until: 2026-10-07, input: 2.0, cached_input: 0.20, cache_write: 2.5, cache_write_1h: 4.0, output: 10.0}]}
   gpt-6-astra:       {provider: openai, input: 10.0, cached_input: 1.0, cache_write: 12.5, output: 50.0}
   gpt-6.1-sol:       {provider: openai, input: 2.0, cached_input: 0.10, cache_write: 2.5, output: 10.0}
-  gemini-2.5-pro:    {provider: google, input: 1.25, cached_input: 0.125, output: 10.0}
+  gemini-2.5-pro:
+    {provider: google, input: 1.50, cached_input: 0.15, output: 7.50,
+     before: [{until: 2026-12-01, input: 1.25, cached_input: 0.125, output: 10.0},
+              {until: 2027-01-01, input: 0.75, cached_input: 0.075, output: 3.75}]}
   gemini-2.5-flash:  {provider: google, input: 0.30, cached_input: 0.03, output: 2.50}
   gemini-3-flash:    {provider: google, input: unverified, cached_input: unverified, output: unverified}
 aliases:
@@ -418,7 +421,7 @@ def test_models_json_exact() -> None:
     assert m["models"][0]["blended_per_mtok"]["cents"] == 78  # $0.78134515 per 1M tokens
     # list prices per 1M: $4/$20, $10/$50, $1.25/$10, $1/$5 (1 USD = 100_000_000 ucents)
     lists = [(e["list_price_per_mtok"]["input"]["ucents"], e["list_price_per_mtok"]["output"]["ucents"]) for e in m["models"]]
-    assert lists == [(400_000_000, 2_000_000_000), (1_000_000_000, 5_000_000_000), (125_000_000, 1_000_000_000),
+    assert lists == [(400_000_000, 2_000_000_000), (1_000_000_000, 5_000_000_000), (150_000_000, 750_000_000),
                      (100_000_000, 500_000_000)]
 
 
@@ -427,7 +430,7 @@ def test_models_table_matches_the_hand_numbers() -> None:
     assert "4 models, 3 sessions, total spend $3.63" in out
     assert "1 claude-opus-5-5 anthropic 1 3.3M $2.59 71.4% $0.7813 $4.00 $20.00" in out
     assert "2 gpt-6-astra openai 1 106k $0.76 20.9% $7.17 $10.00 $50.00" in out
-    assert "3 gemini-2.5-pro google 1 182k $0.22 6.1% $1.21 $1.25 $10.00" in out
+    assert "3 gemini-2.5-pro google 1 182k $0.22 6.1% $1.21 $1.50 $7.50" in out
     assert "4 claude-haiku-4-5 anthropic 1 145k $0.0592 1.6% $0.4086 $1.00 $5.00" in out
 
 

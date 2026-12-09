@@ -162,7 +162,13 @@ def load_prices(path: Path = PRICING, day: str = CLOCK) -> tuple[dict[str, dict[
         then = next((e for e in row.get("before") or [] if day < str(e["until"])), None)
         if then is not None:
             last_day = date.fromisoformat(str(then["until"])) - timedelta(days=1)
-            row = {**{k: v for k, v in row.items() if k not in PRICE_KEYS}, **{k: v for k, v in then.items() if k != "until"}, "last_day": last_day}
+            row = {
+                **{k: v for k, v in row.items() if k not in PRICE_KEYS},
+                **{k: v for k, v in then.items() if k != "until"},
+                "list_input": row["input"],
+                "list_output": row["output"],
+                "last_day": last_day,
+            }
         models[model] = row
     return models, doc.get("aliases") or {}
 
@@ -750,7 +756,7 @@ def markdown_blocks(data: dict[str, Any]) -> dict[str, str]:
         tokens = sum(row["tokens"].values())
         entry = models[model]
         rows.append([str(rank), f"`{model}`", thousands(tokens), _usd_ucents(row["ucents"]), str(row["share_bp"]),
-                     thousands(row["blended_ucents_per_mtok"]), usd(entry["input"]), usd(entry["output"])])
+                     thousands(row["blended_ucents_per_mtok"]), usd(entry.get("list_input", entry["input"])), usd(entry.get("list_output", entry["output"]))])
     blocks["models-table"] = "\n".join(_table(["#", "model", "tokens", "spend", "share (basis points)", "blended ucents per 1M tokens", "list in $/1M", "list out $/1M"], "rlrrrrrr", rows))
     rows = []
     for x in sorted(data["sessions"], key=lambda y: y["started_at"], reverse=True):

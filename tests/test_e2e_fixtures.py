@@ -256,7 +256,7 @@ MODELS_LINES = [
     "4 models, 3 sessions, total spend $3.63",
     "1 claude-opus-5-5 anthropic 1 3.3M $2.59 71.4% $0.7813 $4.00 $20.00",
     "2 gpt-6-astra openai 1 106k $0.76 20.9% $7.17 $10.00 $50.00",
-    "3 gemini-2.5-pro google 1 182k $0.22 6.1% $1.21 $1.25 $10.00",
+    "3 gemini-2.5-pro google 1 182k $0.22 6.1% $1.21 $1.50 $7.50",
     "4 claude-haiku-4-5 anthropic 1 145k $0.0592 1.6% $0.4086 $1.00 $5.00",
 ]
 ADVISE_LINES = [
@@ -745,7 +745,7 @@ class TestModels:
              "list_price_per_mtok": {"input": money(1000, 1_000_000_000), "output": money(5000, 5_000_000_000)}},
             {"rank": 3, "model": "gemini-2.5-pro", "provider": "google", "status": "priced", "sessions": 1, "tokens": GEMINI_TOKENS,
              "cost": money(22, 22_000_000), "share_bp": 606, "unpriced_tokens": 0, "blended_per_mtok": money(121, 121_212_121),
-             "list_price_per_mtok": {"input": money(125, 125_000_000), "output": money(1000, 1_000_000_000)}},
+             "list_price_per_mtok": {"input": money(150, 150_000_000), "output": money(750, 750_000_000)}},
             {"rank": 4, "model": "claude-haiku-4-5", "provider": "anthropic", "status": "priced", "sessions": 1, "tokens": HAIKU_TOKENS,
              "cost": money(6, 5_920_000), "share_bp": 163, "unpriced_tokens": 0, "blended_per_mtok": money(41, 40_855_763),
              "list_price_per_mtok": {"input": money(100, 100_000_000), "output": money(500, 500_000_000)}},
@@ -1528,7 +1528,7 @@ class TestDefinitionOfDone:
         prices = yaml.safe_load(builtin_pricing_path().read_text(encoding="utf-8"))["models"]
         by_model: dict[str, Decimal] = {}
         for (_, model), tokens in TOKENS.items():
-            rates = effective_rates(prices[model])
+            rates = effective_rates(in_force(prices[model]))
             dollars = sum(Decimal(n) * r for n, r in zip(tokens, rates, strict=True)) / 1_000_000
             by_model[model] = dollars
         total_dollars = sum(by_model.values())
