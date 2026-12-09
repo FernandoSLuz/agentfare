@@ -55,6 +55,7 @@ failed), otherwise 0."""
 _NAMES = {"input": "input", "cached_input": "cached input", "output": "output", "cache_write": "cache write", "cache_write_1h": "1h cache write"}
 _HEADERS = {"input": "input", "cached_input": "cached", "output": "output", "cache_write": "write", "cache_write_1h": "1h"}
 _SHOWN_STATUS = {"changed": "changed?", "not_found": "not-found"}
+_EARLIER = "earlier prices (usage is priced at what the model cost on its day, in UTC)"
 _HEADER_NOTE = (
     "AgentFare price table override, written by `agentfare prices --refresh --write`.\n"
     "It replaces the built-in table completely; delete it to go back to the packaged prices.\n"
@@ -196,10 +197,23 @@ def _table_lines(models: list[ModelPrice], width: int = 80) -> list[tuple[str, s
             notes.append("A - under 1h means the write price applies to 1-hour writes.")
     lines.append(("", None))
     lines += [(text, "dim") for note in notes for text in _wrapped(note, width)]
+    if any(p.before for p in models):  # a row above is the newest price of its model
+        lines.append(("", None))
+        lines += [(text, "bold") for text in _wrapped(_EARLIER, width, later="    ")]
+        for p in sorted(models, key=lambda p: (p.provider or "other", p.model)):
+            for earlier in p.before:
+                was = ", ".join(f"{_HEADERS.get(f, f)}\xa0{_price_text(value)}" for f, value in earlier.prices)
+                lines += [(text.replace("\xa0", " "), None) for text in _wrapped(f"{p.model} before\xa0{earlier.until}: {was}", width, "  ", "      ")]
     return lines
 
 
 def _model_json(table: PriceTable, p: ModelPrice) -> dict[str, Any]:
+    """One row. ``before`` is there only for a model whose price changed: what it cost until each day, oldest first."""
+    before = [
+        {"until": earlier.until, "prices_per_mtok": {f: _money(was[f]) if f in was else None for f in PRICE_FIELDS}}
+        for earlier in p.before
+        for was in [dict(earlier.prices)]
+    ]
     return {
         "model": p.model,
         "provider": p.provider,
@@ -211,6 +225,7 @@ def _model_json(table: PriceTable, p: ModelPrice) -> dict[str, Any]:
         "checked": p.checked,
         "note": p.note,
         "aliases": sorted(a for a, target in table.aliases.items() if target == p.model),
+        **({"before": before} if before else {}),
     }
 
 
@@ -323,10 +338,12 @@ def _refresh(st: AppState, table: PriceTable, unverified: bool, write: bool, as_
         else:
             st.err.print(f"failed: {clean_text(outcome.error)}", markup=False, highlight=False, soft_wrap=True)
 
-    result = pricefetch.refresh(table, [p.model for p in models], progress, allow_private_hosts=allow_private_hosts)
+    now = fmt_iso(now_utc())
+    today = PriceTable(models={m: p.at(now) for m, p in table.models.items()}, aliases=table.aliases, path=table.path)  # a page shows what a model costs today
+    result = pricefetch.refresh(today, [p.model for p in models], progress, allow_private_hosts=allow_private_hosts)
     counts = {s: sum(c.status == s for c in result.checks.values()) for s in ("confirmed", "changed", "not_found", "error")}
     confirmed = [m for m, c in result.checks.items() if c.status == "confirmed"]
-    written = _write_override(st, table, confirmed, day_of(fmt_iso(now_utc()), st.cfg.tz)) if write else None
+    written = _write_override(st, table, confirmed, day_of(now, st.cfg.tz)) if write else None
     attention = [m for m, c in result.checks.items() if c.status != "confirmed"]
     if as_json:
         payload = {

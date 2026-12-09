@@ -40,7 +40,10 @@ class SessionCost:
 
 
 def price_usage(usage_by_model: dict[str, Usage], table: PriceTable) -> SessionCost:
-    """Price a session's per-model usage. Unverified/unknown models land in ``unpriced``."""
+    """Price a session's per-model usage. Unverified/unknown models land in ``unpriced``.
+
+    Tokens per model have no time, so this is at the prices the rows hold, the newest ones. The reports know the slot of
+    every token and price it at what the model cost then (``ModelPrice.at``)."""
     out = SessionCost()
     for model, usage in usage_by_model.items():
         price = table.priced(model)
@@ -54,7 +57,8 @@ def price_usage(usage_by_model: dict[str, Usage], table: PriceTable) -> SessionC
 
 
 def reprice(usage_by_model: dict[str, Usage], model: str, table: PriceTable) -> int | None:
-    """What the same tokens would cost on ``model`` (all usage re-priced there); None if it has no verified price."""
+    """What the same tokens would cost on ``model`` (all usage re-priced there, at the price its row holds); None if it has
+    no verified price."""
     price = table.priced(model)
     if price is None:
         return None

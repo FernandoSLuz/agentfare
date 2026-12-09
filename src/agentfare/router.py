@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from .aggregate import period_for
-from .config import Config, ConfigError, day_of, iso_week_of, parse_iso
+from .config import Config, ConfigError, day_of, fmt_iso, iso_week_of, now_utc, parse_iso
 from .cost import usage_cost_ucents
 from .db import Store, StoredSession
 from .models import Usage, short_id, slot_of
@@ -252,7 +252,8 @@ def _ratio_floor(numerator: int, denominator: int) -> str:
 
 def _actual_by_slot(s: StoredSession, table: PriceTable) -> tuple[dict[str, int], bool]:
     """(cost of each slot of the session's usage, whether every model had a verified price), priced row by row
-    (session, model, slot) exactly as ``summary`` does, so the totals of the two commands are the same integers.
+    (session, model, slot) exactly as ``summary`` does, at what the model cost in that slot, so the totals of the two
+    commands are the same integers.
 
     A session with no recorded usage still has its start slot, at zero, so the week it began in counts it."""
     cost: dict[str, int] = {}
@@ -260,7 +261,7 @@ def _actual_by_slot(s: StoredSession, table: PriceTable) -> tuple[dict[str, int]
     for (slot, model), usage in sorted(s.effective_slots().items()):
         price = table.priced(model)
         complete = complete and price is not None
-        cost[slot] = cost.get(slot, 0) + (usage_cost_ucents(usage, price) if price else 0)
+        cost[slot] = cost.get(slot, 0) + (usage_cost_ucents(usage, price.at(slot)) if price else 0)
     return cost or {slot_of(parse_iso(s.started_at)): 0}, complete
 
 
@@ -274,13 +275,14 @@ def _main_model(usage: Mapping[str, Usage], fallback: str) -> tuple[str, int]:
 
 
 def _verdict(
-    basis: Mapping[str, Usage], tier: str, table: PriceTable, recommend: dict[str, str | None], min_ratio: tuple[int, int],
+    basis: Mapping[str, Usage], tier: str, table: PriceTable, recommend: dict[str, str | None], min_ratio: tuple[int, int], when: str,
 ) -> tuple[str | None, str]:
     """(the model to switch to, or None and why not) for the tokens of the whole session per model, all of them priced.
 
     The order of the checks is the one of docs/ROUTING.md: no cost, no recommendation for the tier, already on it, no price for
-    it, already cheaper, not cheaper enough."""
-    priced = {model: price for model in basis if (price := table.priced(model))}
+    it, already cheaper, not cheaper enough. The tokens of a whole session have no slot, so both sides are priced at what the
+    models cost at ``when``, the start of the session: a session has one verdict, whichever part of it a period shows."""
+    priced = {model: price.at(when) for model in basis if (price := table.priced(model))}
     actual = sum(usage_cost_ucents(usage, priced[model]) for model, usage in basis.items())
     if actual == 0:
         return None, "no cost"
@@ -292,7 +294,7 @@ def _verdict(
     price = table.priced(target)
     if price is None:
         return None, f"{target} has no verified price"
-    cheaper = usage_cost_ucents(sum(basis.values(), Usage()), price)
+    cheaper = usage_cost_ucents(sum(basis.values(), Usage()), price.at(when))
     num, den = min_ratio
     if cheaper >= actual:
         return None, f"already cheaper than {target}"
@@ -326,7 +328,7 @@ def _advise(
     # a week is not advised differently from the same part inside the whole history. A session that has usage with no verified
     # price outside the period is decided on what is inside it.
     basis = whole if whole and all(table.priced(m) for m in whole) else s.usage
-    target, note = _verdict(basis, scored.tier, table, recommend, min_ratio)
+    target, note = _verdict(basis, scored.tier, table, recommend, min_ratio, slot_of(parse_iso(s.started_at)))
     if target is None:
         return keep(note)
     price = table.priced(target)
@@ -334,7 +336,7 @@ def _advise(
     tokens: dict[str, Usage] = {}  # the slot's tokens of every model together: one price, one rounding per slot
     for (slot, _), usage in s.effective_slots().items():
         tokens[slot] = tokens.get(slot, Usage()) + usage
-    cheaper_by_slot = {slot: usage_cost_ucents(usage, price) for slot, usage in tokens.items()}
+    cheaper_by_slot = {slot: usage_cost_ucents(usage, price.at(slot)) for slot, usage in tokens.items()}
     cheaper = sum(cheaper_by_slot.values())
     ratio = actual / cheaper if cheaper else None
     return Advice(s, scored, model, actual, True, target, cheaper, ratio, "", spend(cheaper_by_slot), others)
@@ -606,13 +608,19 @@ def _history_usage(sessions: list[StoredSession], cfg: Config, tier: str) -> tup
 
 def _most_used_model(sessions: list[StoredSession], table: PriceTable, since: str | None = None) -> str | None:
     """The model with the most spend in ``sessions`` (its canonical id; ties: the name); models without a verified price
-    are not compared. With ``since`` (a slot timestamp) only the slots from then on count. None when nothing was priced."""
+    are not compared. With ``since`` (a slot timestamp) only the slots from then on count, each at what the model cost in
+    it; without, the tokens of a whole session are priced at what the model cost when the session started. None when nothing
+    was priced."""
     spend: dict[str, int] = {}
     for s in sessions:
-        used = s.usage.items() if since is None else [(m, u) for (slot, m), u in s.effective_slots().items() if slot >= since]
-        for model, usage in used:
+        if since is None:
+            start = slot_of(parse_iso(s.started_at))
+            used = [(start, m, u) for m, u in s.usage.items()]
+        else:
+            used = [(slot, m, u) for (slot, m), u in s.effective_slots().items() if slot >= since]
+        for slot, model, usage in used:
             if price := table.priced(model):
-                spend[price.model] = spend.get(price.model, 0) + usage_cost_ucents(usage, price)
+                spend[price.model] = spend.get(price.model, 0) + usage_cost_ucents(usage, price.at(slot))
     return min(spend, key=lambda m: (-spend[m], m)) if spend else None
 
 
@@ -655,9 +663,9 @@ def _default_usage(cfg: Config, tier: str) -> Usage:
     return Usage(**{k: _whole(v, f"router.run.default_tokens.{tier}.{k}") for k, v in node.items()})
 
 
-def _price(table: PriceTable, usage: Usage, model: str | None) -> int | None:
+def _price(table: PriceTable, usage: Usage, model: str | None, when: str) -> int | None:
     price = table.priced(model) if model else None
-    return usage_cost_ucents(usage, price) if price else None
+    return usage_cost_ucents(usage, price.at(when)) if price else None
 
 
 def pick_for_run(
@@ -677,7 +685,8 @@ def pick_for_run(
     ``store`` has enough history, else ``config.router.run.default_tokens``. The baseline is the model with the most
     spend for that agent in the last ``BASELINE_DAYS`` days of history (counted back from the newest session in the
     database), else the one with the most spend overall, else the heavy-tier model of the agent. A model that is one
-    of ``router.run.model_aliases`` is priced as the model it stands for.
+    of ``router.run.model_aliases`` is priced as the model it stands for. Both estimates are for a task that starts now, so
+    they use what each model costs now (``now_utc``), not what it cost when the history was spent.
 
     ``reasons`` has one line per rule that fired, or ``["no rule fired: score 0"]`` when none did.
     """
@@ -696,10 +705,11 @@ def pick_for_run(
     elif model is None:
         warnings.append(f"no {tier}-tier model configured for {agent} (router.run.models): run it with its own default")
     usage, history = _history_usage(past, cfg, tier) or (_default_usage(cfg, tier), 0)
-    est = _price(table, usage, alias_for or model)
+    now = fmt_iso(now_utc())
+    est = _price(table, usage, alias_for or model, now)
     if model and est is None:
         warnings.append(f"no verified price for {alias_for or model}: cost estimate unavailable")
-    base_cost = _price(table, usage, baseline)
+    base_cost = _price(table, usage, baseline, now)
     if baseline and base_cost is None:
         warnings.append(f"no verified price for {baseline}: baseline cost unavailable")
     picked = alias_for or model

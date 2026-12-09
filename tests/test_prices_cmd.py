@@ -260,6 +260,168 @@ def test_listing_never_touches_the_network(home: Path, site: Site) -> None:
     assert site.hits == []
 
 
+# ---- a model whose price changed --------------------------------------------------------------------------
+BEFORE = [
+    {"until": "2026-07-01", "input": 3, "output": 15},
+    {"until": "2026-10-07", "input": 2.0, "cached_input": 0.2, "output": 10.0, "cache_write": 2.5},
+]
+EARLIER_TITLE = "earlier prices (usage is priced at what the model cost on its day, in UTC)"
+
+
+def changed_table(home: Path, source: str = "https://example.com/p") -> Path:
+    """``m-1`` changed price twice, ``a-2`` (another provider) once, ``m-3`` never."""
+    return write_table(
+        home / "pricing.yaml",
+        {
+            "m-1": entry(source, cached=0.1, cache_write=2.5, before=BEFORE),
+            "a-2": entry(source, provider="zeta", before=[{"until": "2026-11-01", "input": 9, "output": 90}]),
+            "m-3": entry(source),
+        },
+    )
+
+
+def run_at(home: Path, now: str, *args: str, columns: int = 80) -> Any:
+    argv = ["--config", str(CONFIG), "--home", str(home), "--no-ingest", "prices", *args]
+    return CliRunner().invoke(app, argv, env={"AGENTFARE_NOW": now, "COLUMNS": str(columns)})
+
+
+def test_the_listing_shows_what_a_model_cost_before_under_the_table(home: Path) -> None:
+    changed_table(home)
+    out = run(home)
+    assert out.exit_code == 0
+    lines = out.stdout.splitlines()
+    assert next(line for line in lines if line.startswith("  m-1")).split()[:5] == ["m-1", "2.00", "0.10", "10.00", "2.50"]  # a row is the newest price
+    start = lines.index(EARLIER_TITLE)
+    assert lines[start - 1] == "" and lines[start + 1 : start + 5] == [
+        "  m-1 before 2026-07-01: input 3.00, output 15.00",  # what it leaves out was not published then: nothing is shown for it
+        "  m-1 before 2026-10-07: input 2.00, cached 0.20, output 10.00, write 2.50",
+        "  a-2 before 2026-11-01: input 9.00, output 90.00",  # in the order of the table: by provider, then by model
+        "",
+    ]
+    assert start > next(n for n, line in enumerate(lines) if line.startswith("USD per 1M tokens"))  # under the legend of the table
+    assert not any("m-3 before" in line for line in lines)
+
+
+def test_a_table_where_no_price_changed_has_no_such_section(home: Path) -> None:
+    write_table(home / "pricing.yaml", {"m-1": entry("https://example.com/p"), "m-3": entry("https://example.com/p")})
+    out = run(home)
+    assert out.exit_code == 0 and "earlier prices" not in out.stdout and " before " not in out.stdout
+
+
+def test_the_unverified_listing_leaves_out_the_earlier_prices_of_the_models_it_leaves_out(home: Path) -> None:
+    write_table(
+        home / "pricing.yaml",
+        {
+            "m-1": entry("https://example.com/p", before=BEFORE),
+            "part": entry("https://example.com/p", cached="unverified", before=[{"until": "2026-08-01", "input": 4, "output": 20}]),
+        },
+    )
+    lines = run(home, "--unverified").stdout.splitlines()
+    start = lines.index(EARLIER_TITLE)
+    assert lines[start + 1 : start + 3] == ["  part before 2026-08-01: input 4.00, output 20.00", ""]
+    assert not any(line.startswith("  m-1") for line in lines)
+
+
+@pytest.mark.parametrize("columns", [30, 40, 50, 64])
+def test_the_earlier_prices_wrap_on_a_narrow_console_with_each_label_next_to_its_number(home: Path, columns: int) -> None:
+    changed_table(home)
+    out = run_at(home, NOW, columns=columns)
+    assert out.exit_code == 0
+    lines = out.stdout.splitlines()
+    start = next(n for n, line in enumerate(lines) if line.startswith("earlier prices"))
+    section = lines[start : lines.index("", start)]
+    assert [line for line in section if len(line) > columns] == []
+    assert flat(" ".join(section)) == (
+        f"{EARLIER_TITLE} m-1 before 2026-07-01: input 3.00, output 15.00"
+        " m-1 before 2026-10-07: input 2.00, cached 0.20, output 10.00, write 2.50 a-2 before 2026-11-01: input 9.00, output 90.00"
+    )
+    labels = ("before", "input", "cached", "output", "write")
+    assert not any(line.split()[-1].rstrip(":,") in labels for line in section[1:]), section  # no label is left at the end of a line
+
+
+def test_json_gives_the_earlier_prices_of_a_model_that_has_them_and_no_key_to_the_others(home: Path) -> None:
+    changed_table(home)
+    out = run(home, "--json")
+    assert out.exit_code == 0
+    a2, m1, m3 = json.loads(out.stdout)["models"]
+    plain = ["model", "provider", "status", "unverified_fields", "prices_per_mtok", "source", "source_host", "checked", "note", "aliases"]
+    assert list(m3) == plain and list(m1) == [*plain, "before"] == list(a2)
+    assert m1["prices_per_mtok"]["cached_input"] == {"usd": "0.10", "cents": 10, "ucents": 10_000_000}  # the row is the newest price
+    assert m1["before"] == [
+        {
+            "until": "2026-07-01",
+            "prices_per_mtok": {
+                "input": {"usd": "3.00", "cents": 300, "ucents": 300_000_000},
+                "cached_input": None,
+                "output": {"usd": "15.00", "cents": 1500, "ucents": 1_500_000_000},
+                "cache_write": None,
+                "cache_write_1h": None,
+            },
+        },
+        {
+            "until": "2026-10-07",
+            "prices_per_mtok": {
+                "input": {"usd": "2.00", "cents": 200, "ucents": 200_000_000},
+                "cached_input": {"usd": "0.20", "cents": 20, "ucents": 20_000_000},
+                "output": {"usd": "10.00", "cents": 1000, "ucents": 1_000_000_000},
+                "cache_write": {"usd": "2.50", "cents": 250, "ucents": 250_000_000},
+                "cache_write_1h": None,
+            },
+        },
+    ]
+    assert [e["until"] for e in a2["before"]] == ["2026-11-01"] and list(a2["before"][0]["prices_per_mtok"]) == list(PRICE_FIELDS)
+
+
+@pytest.mark.parametrize(
+    ("page_cached", "now", "status"),
+    [
+        ("0.20", "2026-10-06T23:59:59Z", "confirmed"),  # the page shows the price of before the change, and the change is tomorrow
+        ("0.20", "2026-10-07T00:00:00Z", "changed"),  # the day of the change: the page should show the row by now
+        ("0.10", "2026-10-07T00:00:00Z", "confirmed"),
+        ("0.10", "2026-10-06T23:59:59Z", "changed"),
+    ],
+)
+def test_a_refresh_compares_the_page_with_the_price_in_force_today(home: Path, site: Site, page_cached: str, now: str, status: str) -> None:
+    page = site.page("/p", rows_html({"m-1": ("2.00", page_cached, "10.00")}))
+    write_table(home / "pricing.yaml", {"m-1": entry(page, cached=0.1, before=[{"until": "2026-10-07", "input": 2.0, "cached_input": 0.2, "output": 10.0}])})
+    out = run_at(home, now, "--refresh", "--json", "--allow-private-hosts")
+    [result] = json.loads(out.stdout)["results"]
+    assert result["status"] == status
+    in_force = "0.20" if now < "2026-10-07" else "0.10"
+    assert result["prices_per_mtok"]["cached_input"]["usd"] == in_force  # what the page was compared with
+
+
+def test_write_keeps_the_earlier_prices_and_still_moves_only_the_date(home: Path, site: Site) -> None:
+    page = site.page("/p", rows_html({"m-1": ("2.00", "0.10", "10.00")}))
+    old = [{"until": "2026-07-01", "input": 3, "output": 15}, {"until": "2026-09-01", "input": 2.0, "cached_input": 0.2, "output": 10.0}]
+    write_table(home / "pricing.yaml", {"m-1": entry(page, cached=0.1, before=old), "m-3": entry(site.base + "/missing")})
+    before = load_pricing(path=home / "pricing.yaml")
+    out = run(home, "--refresh", "--write")
+    assert out.exit_code == 0 and "'checked' set to today for 1 confirmed models" in flat(out.stdout)
+    after = load_pricing(path=home / "pricing.yaml")
+    assert after.models["m-1"].checked == TODAY and replace(after.models["m-1"], checked=OLD) == before.models["m-1"]
+    assert after.models["m-1"].before == before.models["m-1"].before and len(after.models["m-1"].before) == 2
+    assert after.models["m-3"] == before.models["m-3"]
+    written = (home / "pricing.yaml").read_text()
+    assert "    before:\n      - until: 2026-07-01\n        input: 3.0\n        output: 15.0\n      - until: 2026-09-01\n        input: 2.0\n        cached_input: 0.2\n        output: 10.0\n" in written
+    again = run(home, "--refresh", "--write")  # the file it wrote is a table it reads
+    assert again.exit_code == 0 and "nothing written" in again.stdout
+
+
+
+def test_write_dates_a_row_whose_change_is_still_ahead_when_the_page_shows_the_price_in_force(home: Path, site: Site) -> None:
+    """The change is a week ahead (``NOW`` is 2026-09-30): the page shows the earlier price, and that is what the row is
+    compared with. The row gets today's date and keeps the numbers of the price to come, which no page shows yet."""
+    page = site.page("/p", rows_html({"m-1": ("2.00", "0.20", "10.00")}))
+    write_table(home / "pricing.yaml", {"m-1": entry(page, cached=0.1, before=[{"until": "2026-10-07", "input": 2.0, "cached_input": 0.2, "output": 10.0}])})
+    before = load_pricing(path=home / "pricing.yaml")
+    out = run(home, "--refresh", "--write")
+    assert out.exit_code == 0 and "'checked' set to today for 1 confirmed models" in flat(out.stdout)
+    after = load_pricing(path=home / "pricing.yaml")
+    assert after.models["m-1"] == replace(before.models["m-1"], checked=TODAY)
+    assert str(after.models["m-1"].cached_input) == "0.1" and after.models["m-1"].before == before.models["m-1"].before
+
+
 # ---- --refresh: statuses ---------------------------------------------------------------------------------
 def build_mixed(home: Path, site: Site, aliases: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
     """One model per outcome, each on its own page."""

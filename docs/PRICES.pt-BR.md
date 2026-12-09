@@ -63,7 +63,7 @@ Três modelos não têm preço verificado, então o gasto deles fica fora dos to
 
 Alguns preços trazem uma data que vai mudá-los:
 
-- `gpt-5.6-sol` guarda o preço promocional, lido em 2026-09-30 e disponível pelo menos até 2026-11-21. A promoção acabou: em 2026-12-08 a página de preços lista $5.00, $0.50 e $30.00. A linha continua com o preço promocional, porque a tabela tem um preço por modelo e as sessões da promoção foram cobradas por ele. Uma sessão posterior à promoção fica subcontada em 20% na entrada e nas leituras de cache e em um terço na saída.
+- `gpt-5.6-sol` guarda o preço promocional, lido em 2026-09-30 e disponível pelo menos até 2026-11-21. A promoção acabou: em 2026-12-08 a página de preços lista $5.00, $0.50 e $30.00. A linha continua com o preço promocional, porque as sessões da promoção foram cobradas por ele e nenhuma página dá o dia em que a promoção acabou, de que a linha precisaria para guardar os dois preços ([Um preço que mudou](#um-preço-que-mudou)). Uma sessão posterior à promoção fica subcontada em 20% na entrada e nas leituras de cache e em um terço na saída.
 - `gemini-3.6-flash`, `gemini-3.7-flash` e `gemini-3.8-flash` têm um preço introdutório até 2026-12-31. A partir de 2027-01-01, a página lista $1.50, $0.15 e $7.50.
 - `gemini-3.1-flash-lite` está listado para desativação em 2027-05-07, na melhor das hipóteses.
 - `claude-haiku-4-5` está ativo, e a página de descontinuações dá 2026-10-15 como a data mais próxima de aposentadoria.
@@ -84,6 +84,38 @@ agentfare prices    # names the file in use on its first line
 ```
 
 Uma cópia não acompanha as versões seguintes, então compare-a com a tabela embutida depois de uma atualização ou apague-a para voltar aos preços do pacote. Dê a todo modelo `input`, `cached_input` e `output`, cada um um número ou a palavra `unverified`. Um modelo sem preço de `input` ou de `output` fica fora dos totais em dólar, e um `cached_input`, `cache_write` ou `cache_write_1h` ausente é cobrado ao preço de entrada (as escritas de 1 hora, primeiro ao preço de escrita de 5 minutos). O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) mostra um exemplo completo.
+
+### Um preço que mudou
+
+Uma linha guarda o que o modelo custa agora. Quando um provedor muda um preço, ponha os números novos na linha e guarde em `before` o que o modelo custava até então, com o primeiro dia do preço novo:
+
+```yaml
+models:
+  example-model:
+    input: 2.0
+    cached_input: 0.10
+    output: 10.0
+    before:
+      - until: 2026-10-07
+        input: 2.0
+        cached_input: 0.20
+        output: 10.0
+```
+
+Aqui as leituras de cache custam $0.20 por 1M de tokens até 2026-10-06 e $0.10 a partir de 2026-10-07. O uso é cobrado ao que o modelo custava na janela de 15 minutos em que foi gasto ([O dinheiro é atribuído a quando foi gasto](HOW-IT-WORKS.pt-BR.md#o-dinheiro-é-atribuído-a-quando-foi-gasto)), então uma sessão anterior a esse dia mantém o seu preço e uma que atravessa o dia é dividida às 00:00 UTC. Uma linha sem `before` cobra todo o seu histórico aos números que ela guarda. O `agentfare prices` lista os preços anteriores abaixo da tabela, e o `--json` os traz em `before`.
+
+<details>
+<summary>As regras do <code>before</code> e os lugares que não têm janela para se guiar</summary>
+
+- `until` é o primeiro dia do preço seguinte, escrito `YYYY-MM-DD`. Os dias são UTC, seja qual for o seu `timezone`. Os provedores publicam o dia de uma mudança e não a hora, então o uso a poucas horas de uma mudança pode ser cobrado pelo outro lado dela.
+- Uma entrada é um preço inteiro. Ela informa `input` e `output` como números, e um preço que ela omite não era publicado na época, então vale o preço de entrada, como em uma linha. Nada é copiado da linha, e `unverified` não é aceito.
+- Várias entradas vão da mais antiga para a mais nova, no máximo 20 por modelo. Uma linha cujo `input` ou `output` é `unverified` não pode ter nenhuma.
+- O `advise` decide trocar ou manter pelos tokens da sessão inteira, que não têm janela, então a decisão usa o que os modelos custavam no dia em que a sessão começou. O dinheiro que ele mostra, e que o `report` mostra, continua cobrado janela a janela.
+- O `agentfare run` cobra a sua estimativa e a sua linha de base ao que os modelos custam hoje, mesmo quando o histórico por trás da estimativa é anterior a uma mudança.
+- O `agentfare models` coloca o preço de tabela de um modelo ao lado do preço que você efetivamente pagou. O preço de tabela é o que a linha guarda, o mais novo, também em um período anterior a uma mudança.
+- O `agentfare prices --refresh` compara uma página com o preço em vigor hoje, então uma mudança escrita antes do seu dia é comparada com o preço anterior até esse dia. O `--write` mantém o `before` como está e data uma linha confirmada como antes. Em uma mudança escrita antes do seu dia, essa data diz que a página mostrava o preço anterior: os números da linha ainda não estão em página nenhuma.
+
+</details>
 
 ### Conferindo os preços
 

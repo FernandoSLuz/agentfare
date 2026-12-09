@@ -1,4 +1,6 @@
-from datetime import date
+import re
+from dataclasses import replace
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -8,8 +10,10 @@ import yaml
 
 from agentfare.config import Config
 from agentfare.pricing import (
+    MAX_BEFORE,
     PRICE_FIELDS,
     UNVERIFIED,
+    EarlierPrice,
     ModelPrice,
     PriceTable,
     PricingError,
@@ -408,6 +412,265 @@ class TestDump:
         t = parse_pricing({"models": {"m": {"input": 1, "output": 1, "checked": date(2026, 9, 30)}}})
         assert t.models["m"].checked == "2026-09-30"
         assert "    checked: 2026-09-30\n" in dump_pricing(t)
+
+
+DATED = """\
+schema: 1
+models:
+  m-1:
+    provider: acme
+    input: 2.0
+    cached_input: 0.10
+    output: 10.0
+    cache_write: 2.5
+    cache_write_1h: 4.0
+    source: https://example.test/pricing
+    checked: 2026-12-08
+    note: cache reads cost half since 2026-10-07
+    before:
+      - until: 2026-07-01
+        input: 3
+        output: 15
+      - until: 2026-10-07
+        input: 2.0
+        cached_input: 0.20
+        output: 10.0
+        cache_write: 2.5
+        cache_write_1h: 4.0
+  m-2:
+    input: 1
+    output: 5
+"""
+WAS = {"until": "2026-10-07", "input": 2, "output": 10}  # one well-formed earlier price, to be spoiled one key at a time
+
+
+def dated_entry(*before: Any, **fields: Any) -> dict[str, Any]:
+    return {"models": {"m": {"input": 1, "output": 1, **fields, "before": list(before)}}}
+
+
+class TestEarlierPrices:
+    """A row holds the newest price of a model. ``before`` holds what it cost until a day, and usage is priced at what the model
+    cost in the slot it was spent in."""
+
+    @pytest.fixture
+    def table(self, tmp_path: Path) -> PriceTable:
+        """DATED as a price file is read: with the digits it was written with."""
+        path = tmp_path / "dated.yaml"
+        path.write_text(DATED, encoding="utf-8")
+        return load_pricing(path=path)
+
+    @pytest.fixture
+    def dated(self, table: PriceTable) -> ModelPrice:
+        return table.models["m-1"]
+
+    def test_the_row_keeps_the_newest_price_and_lists_the_earlier_ones_oldest_first(self, dated: ModelPrice) -> None:
+        assert [str(getattr(dated, f)) for f in PRICE_FIELDS] == ["2.0", "0.10", "10.0", "2.5", "4.0"]
+        assert dated.before == (
+            EarlierPrice("2026-07-01", (("input", Decimal("3")), ("output", Decimal("15")))),
+            EarlierPrice("2026-10-07", (
+                ("input", Decimal("2.0")), ("cached_input", Decimal("0.20")), ("output", Decimal("10.0")),
+                ("cache_write", Decimal("2.5")), ("cache_write_1h", Decimal("4.0")),
+            )),
+        )
+        assert str(dict(dated.before[1].prices)["cached_input"]) == "0.20"  # the digits it was written with, like a row's
+
+    @pytest.mark.parametrize(
+        ("when", "prices"),
+        [
+            ("2020-01-01T00:00:00Z", ["3", None, "15", None, None]),  # before the oldest day: the oldest price
+            ("2026-06-30T23:45:00Z", ["3", None, "15", None, None]),  # the last slot of the oldest price
+            ("2026-07-01T00:00:00Z", ["2.0", "0.20", "10.0", "2.5", "4.0"]),  # the day a price names is its first
+            ("2026-10-06T23:45:00Z", ["2.0", "0.20", "10.0", "2.5", "4.0"]),
+            ("2026-10-07T00:00:00Z", ["2.0", "0.10", "10.0", "2.5", "4.0"]),  # the row from then on
+            ("2026-10-07", ["2.0", "0.10", "10.0", "2.5", "4.0"]),  # the bare day is its own first instant
+            ("2031-01-01T00:00:00Z", ["2.0", "0.10", "10.0", "2.5", "4.0"]),
+        ],
+    )
+    def test_a_price_is_the_one_in_force_in_the_slot_and_changes_at_midnight_utc(self, dated: ModelPrice, when: str, prices: list[str | None]) -> None:
+        got = dated.at(when)
+        assert [None if getattr(got, f) is None else str(getattr(got, f)) for f in PRICE_FIELDS] == prices
+
+    def test_an_earlier_price_is_whole_and_takes_nothing_from_the_row(self, dated: ModelPrice) -> None:
+        """The oldest price states input and output only. The row has cache prices, and they are not the oldest one's: what
+        it leaves out was not published then, so the input rate applies, as for a row that leaves it out."""
+        oldest = dated.at("2026-06-30T23:45:00Z")
+        assert (oldest.cached_input, oldest.cache_write, oldest.cache_write_1h) == (None, None, None)
+        assert (oldest.cached_rate, oldest.cache_write_rate, oldest.cache_write_1h_rate) == (Decimal("3"),) * 3
+        assert dated.cached_rate == Decimal("0.10")
+
+    def test_the_price_of_an_earlier_time_is_the_same_row_with_the_numbers_of_that_time(self, dated: ModelPrice) -> None:
+        was = dated.at("2026-10-06T23:45:00Z")
+        assert (was.model, was.provider, was.source, was.checked, was.note) == (dated.model, dated.provider, dated.source, dated.checked, dated.note)
+        assert was.priced and was.before == () and was.unverified_fields == ()
+        assert was.at("2020-01-01T00:00:00Z") is was  # it has no earlier price of its own
+
+    def test_the_price_of_today_and_of_a_row_without_earlier_prices_is_the_row_itself(self, table: PriceTable, dated: ModelPrice) -> None:
+        plain = table.models["m-2"]
+        assert plain.before == ()
+        assert all(plain.at(when) is plain for when in ("2020-01-01T00:00:00Z", "2026-10-06T23:45:00Z", "2031-01-01T00:00:00Z"))
+        assert dated.at("2026-10-07T00:00:00Z") is dated
+
+    def test_asking_again_gives_the_same_price_and_a_copy_of_the_row_gives_its_own(self, dated: ModelPrice) -> None:
+        """The earlier rows are built once per row. A row copied with another field (``--write`` moves ``checked``) answers
+        with its own."""
+        assert dated.at("2026-10-06T23:45:00Z") is dated.at("2026-08-01T00:00:00Z")
+        moved = replace(dated, checked="2026-12-25")
+        assert moved.at("2026-10-06T23:45:00Z").checked == "2026-12-25" and dated.at("2026-10-06T23:45:00Z").checked == "2026-12-08"
+        assert moved.before == dated.before and moved != dated
+
+    def test_two_rows_are_equal_whether_or_not_an_earlier_price_was_asked_of_one(self) -> None:
+        one, other = (parse_pricing(yaml.safe_load(DATED)).models["m-1"] for _ in range(2))
+        one.at("2026-01-01T00:00:00Z")
+        assert one == other and hash(one) == hash(other) and repr(one) == repr(other)
+
+    def test_an_earlier_price_is_verified_even_when_the_row_has_an_unverified_price(self) -> None:
+        p = parse_pricing(dated_entry({**WAS, "cached_input": 0.2}, cached_input="unverified")).models["m"]
+        assert p.unverified_fields == ("cached_input",) and p.cached_rate == Decimal("1")  # today: unverified, the input rate
+        was = p.at("2026-10-06T23:45:00Z")
+        assert was.unverified_fields == () and was.cached_rate == Decimal("0.2")
+
+    @pytest.mark.parametrize("until", [date(2026, 10, 7), "2026-10-07"])
+    def test_the_day_is_read_from_a_yaml_date_or_from_its_text(self, until: Any) -> None:
+        p = parse_pricing(dated_entry({**WAS, "until": until})).models["m"]
+        assert p.before == (EarlierPrice("2026-10-07", (("input", Decimal("2")), ("output", Decimal("10")))),)
+
+    @pytest.mark.parametrize("before", [None, []])
+    def test_an_empty_before_is_no_earlier_price(self, before: Any) -> None:
+        assert parse_pricing({"models": {"m": {"input": 1, "output": 1, "before": before}}}).models["m"].before == ()
+
+    def test_as_many_earlier_prices_as_the_limit_are_read(self) -> None:
+        entries = [{**WAS, "until": f"20{year:02d}-01-01"} for year in range(1, MAX_BEFORE + 1)]
+        p = parse_pricing(dated_entry(*entries)).models["m"]
+        assert len(p.before) == MAX_BEFORE == 20
+        with pytest.raises(PricingError, match=r"^m\.before: 21 earlier prices, at most 20 are kept for a model$"):
+            parse_pricing(dated_entry(*entries, {**WAS, "until": "2099-01-01"}))
+
+    @pytest.mark.parametrize("before", ["2026-10-07", {"until": "2026-10-07", "input": 2, "output": 10}, 5, True])
+    def test_before_must_be_a_list(self, before: Any) -> None:
+        with pytest.raises(PricingError, match=r"^m\.before: expected a list of earlier prices, got "):
+            parse_pricing({"models": {"m": {"input": 1, "output": 1, "before": before}}})
+
+    @pytest.mark.parametrize("item", [5, None, "2026-10-07", ["until", "2026-10-07"]])
+    def test_an_earlier_price_must_be_a_mapping(self, item: Any) -> None:
+        with pytest.raises(PricingError, match=r"^m\.before\[2\]: expected 'until' and the prices of that time, got "):
+            parse_pricing(dated_entry({**WAS, "until": "2026-01-01"}, item))
+
+    @pytest.mark.parametrize("key", ["since", "Until", "checked", "note", "cached", "cache_read", 7, None])
+    def test_a_key_that_is_not_the_day_or_a_price_is_refused(self, key: Any) -> None:
+        with pytest.raises(PricingError, match=r"^m\.before\[1\]: unknown key .* \(expected until, input, cached_input, output, cache_write, cache_write_1h\)$"):
+            parse_pricing(dated_entry({**WAS, key: 1}))
+
+    def test_an_earlier_price_needs_its_day(self) -> None:
+        with pytest.raises(PricingError, match=r"^m\.before\[1\]: needs 'until', the first day of the next price \(YYYY-MM-DD\)$"):
+            parse_pricing(dated_entry({"input": 2, "output": 10}))
+
+    @pytest.mark.parametrize(
+        "until",
+        [
+            None, "", "2026-10", "07/10/2026", "2026-10-7", " 2026-10-07", "2026-10-07 ", "2026-10-07T00:00:00Z", "2026-02-30", "2026-13-01",
+            "0000-01-01", "20261007", "2026-W41-3",  # two more ways ISO 8601 writes a day, which Python reads: one form is enough
+            20261007, 2026.1007, True, datetime(2026, 10, 7, 12, 0), ["2026-10-07"], {"day": "2026-10-07"},
+        ],
+    )
+    def test_the_day_must_be_a_calendar_day(self, until: Any) -> None:
+        with pytest.raises(PricingError, match=r"^m\.before\[1\]\.until: expected a day as YYYY-MM-DD, got "):
+            parse_pricing(dated_entry({**WAS, "until": until}))
+
+    @pytest.mark.parametrize(
+        ("value", "message"),
+        [
+            ("unverified", r"an earlier price is a number \(leave the key out when no such price was published then\)$"),
+            (None, r"an earlier price is a number \(leave the key out when no such price was published then\)$"),
+            (-1, r"negative price"),
+            (True, r"expected a number or 'unverified', got True"),
+            ("dear", r"expected a number or 'unverified', got 'dear'"),
+            ([1], r"expected a number or 'unverified', got "),
+            (float("nan"), r"expected a number or 'unverified', got "),
+            (10**7, r"is more than 1,000,000 USD per 1M tokens"),
+        ],
+    )
+    @pytest.mark.parametrize("field", PRICE_FIELDS)
+    def test_every_price_of_an_earlier_time_is_a_number_checked_like_a_row_s(self, field: str, value: Any, message: str) -> None:
+        with pytest.raises(PricingError, match=rf"^m\.before\[1\]\.{field}: .*{message}"):
+            parse_pricing(dated_entry({**WAS, field: value}))
+
+    @pytest.mark.parametrize("missing", ["input", "output"])
+    def test_an_earlier_price_states_its_input_and_output_prices(self, missing: str) -> None:
+        entry = {k: v for k, v in {**WAS, "cached_input": 0.2}.items() if k != missing}
+        with pytest.raises(PricingError, match=r"^m\.before\[1\]: an earlier price states its input and output prices, and nothing is taken from the row$"):
+            parse_pricing(dated_entry(entry))
+
+    @pytest.mark.parametrize("second", ["2026-10-07", "2026-10-06", "2020-01-01"])
+    def test_the_days_must_go_forward(self, second: str) -> None:
+        with pytest.raises(PricingError, match=rf"^m\.before\[2\]\.until: {second} is not after 2026-10-07 \(earlier prices are listed oldest first\)$"):
+            parse_pricing(dated_entry(WAS, {**WAS, "until": second}))
+
+    @pytest.mark.parametrize("fields", [{"input": "unverified"}, {"output": "unverified"}, {"input": "unverified", "output": "unverified"}])
+    def test_a_row_without_a_verified_price_cannot_have_an_earlier_one(self, fields: dict[str, Any]) -> None:
+        with pytest.raises(PricingError, match=r"^m\.before: an earlier price needs a row whose input and output prices are verified$"):
+            parse_pricing(dated_entry(WAS, **fields))
+
+    def test_a_file_with_a_day_that_does_not_exist_is_an_error_and_not_a_crash(self, tmp_path: Path) -> None:
+        path = tmp_path / "p.yaml"
+        for day in ("2026-02-30", "2026-13-01", "2026-10-07 25:00:00"):  # unquoted, PyYAML itself raises ValueError for these
+            path.write_text(f"models:\n  m:\n    input: 1\n    output: 1\n    before:\n      - until: {day}\n        input: 2\n        output: 10\n", encoding="utf-8")
+            with pytest.raises(PricingError):
+                load_pricing(path=path)
+
+    def test_earlier_prices_are_written_after_the_note_and_read_back_the_same(self, table: PriceTable, dated: ModelPrice, tmp_path: Path) -> None:
+        text = dump_pricing(table)
+        assert (
+            "    note: cache reads cost half since 2026-10-07\n"
+            "    before:\n"
+            "      - until: 2026-07-01\n"
+            "        input: 3.0\n"
+            "        output: 15.0\n"
+            "      - until: 2026-10-07\n"
+            "        input: 2.0\n"
+            "        cached_input: 0.20\n"
+            "        output: 10.0\n"
+            "        cache_write: 2.5\n"
+            "        cache_write_1h: 4.0\n"
+            "\n"
+            "  # m-2 | source: n/a | checked: n/a\n"
+            "  m-2:\n"
+        ) in text
+        assert text.count("before:") == 1  # the row without earlier prices has no such key
+        written = tmp_path / "written.yaml"
+        written.write_text(text, encoding="utf-8")
+        again = load_pricing(path=written)
+        assert again.models == table.models and again.models["m-1"].before == dated.before
+        assert dump_pricing(again) == text
+
+    @pytest.mark.parametrize(
+        ("page", "heading", "sentence", "limit", "rules"),
+        [
+            (
+                "PRICES.md", "### A price that changed", "cache reads cost $0.20 per 1M tokens until 2026-10-06 and $0.10 from 2026-10-07 on", "at most {} for a model",
+                ("The list price is the one the row holds, the newest, also for a period from before a change.", "the numbers of the row are on no page yet."),
+            ),
+            (
+                "PRICES.pt-BR.md", "### Um preço que mudou", "as leituras de cache custam $0.20 por 1M de tokens até 2026-10-06 e $0.10 a partir de 2026-10-07", "no máximo {} por modelo",
+                ("O preço de tabela é o que a linha guarda, o mais novo, também em um período anterior a uma mudança.", "os números da linha ainda não estão em página nenhuma."),
+            ),
+        ],
+    )
+    def test_the_example_of_the_guide_is_read_and_priced_as_the_guide_says(self, page: str, heading: str, sentence: str, limit: str, rules: tuple[str, ...]) -> None:
+        """``rules``: what the guide says of ``models`` and of ``--write`` with a change written ahead of its day, the two
+        behaviours tests/test_cli_reports.py and tests/test_prices_cmd.py pin."""
+        text = (Path(__file__).parent.parent / "docs" / page).read_text(encoding="utf-8")
+        section = text.split(heading + "\n", 1)[1].split("\n### ", 1)[0]
+        [block] = re.findall(r"```yaml\n(.*?)```", section, flags=re.DOTALL)
+        row = parse_pricing(yaml.safe_load(block)).models["example-model"]
+        assert sentence in section and limit.format(MAX_BEFORE) in section
+        assert [rule for rule in rules if rule not in section] == []
+        assert (row.at("2026-10-06T23:45:00Z").cached_rate, row.at("2026-10-07T00:00:00Z").cached_rate) == (Decimal("0.20"), Decimal("0.10"))
+        assert row.at("2026-10-06T23:45:00Z").input == row.input and row.at("2026-10-06T23:45:00Z").output == row.output
+
+    def test_the_packaged_table_reads_back_the_same_with_its_earlier_prices(self) -> None:
+        table = load_pricing()
+        again = parse_pricing(yaml.safe_load(dump_pricing(table)))
+        assert {m: p.before for m, p in again.models.items()} == {m: p.before for m, p in table.models.items()}
 
 
 class TestLoad:

@@ -400,11 +400,12 @@ The same reading showed one difference that this change leaves alone:
 * **The promotion of `gpt-5.6-sol` ended.** The pricing page and the model page list 5.00 / 0.50 / 6.25 / 30.00
   now, and the Codex pricing page says: "The GPT-5.6 Sol promotion for purchased credits ran at least through
   November 21, 2026, and has now ended. For past usage, the rates in effect at the time still apply." No page
-  gives the day it ended. The row still holds the promotional 4.00 / 0.40 / 5.00 / 20.00. The table has one
-  price per model, so the list price would reprice the sessions from the promotion too: on the development
-  machine all 100 sessions of this model are from September 2026, and Codex took the model out of its picker
-  on 2026-12-02. Until the row changes, a session from after the promotion is under-counted by 20% on input
-  and cache reads and by a third on output.
+  gives the day it ended. The row still holds the promotional 4.00 / 0.40 / 5.00 / 20.00. The list price
+  alone would reprice the sessions from the promotion too, and to hold both prices (`before`) the row needs
+  the first day of the list price, which no page gives: on the development machine all 100 sessions of this
+  model are from September 2026, and Codex took the model out of its picker on 2026-12-02. Until the row
+  changes, a session from after the promotion is under-counted by 20% on input and cache reads and by a third
+  on output.
 
 The other five OpenAI rows of the Standard table (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-terra` and
 `gpt-5.6-luna`) have the same prices in it as on 2026-09-30. Their rows and dates were not touched.
@@ -507,6 +508,10 @@ that is `unverified`, put a full copy in your data directory as `~/.agentfare/pr
 
   With that row, `agentfare models` counted 360M more tokens and about $13 more on the development
   machine's logs, and the warning disappeared.
+* **Record a price change** by giving the row the new numbers and listing what the model cost until then under
+  `before`, with `until`, the first day (UTC) of the new price. Usage keeps the price of the day it was spent on;
+  without `before` the whole history is priced at the row's numbers.
+  [docs/PRICES.md](PRICES.md#a-price-that-changed) has the example and the rules.
 * **Until it is priced the CLI warns.** Every command that shows money names each unpriced model, for
   example `codex-auto-review: price is unverified, its spend is not counted (see pricing.yaml)`, and keeps
   it out of the dollar totals. A model with a number for `input` and `output` but `unverified` for
@@ -518,7 +523,8 @@ that is `unverified`, put a full copy in your data directory as `~/.agentfare/pr
 
 ## Refreshing the table
 
-1. Re-read the pages above and update the values and the `checked` date.
+1. Re-read the pages above and update the values and the `checked` date. When a price changed, keep what it was
+   under `before`, with the first day of the new price, so that earlier usage is not repriced.
 2. Update the rows with a date in their note: the three 2027-01-01 Gemini rows, `gpt-5.6-sol` after
    2026-11-21 (its promotion has ended: read "OpenAI rows read on 2026-12-08" before changing the row),
    `claude-haiku-4-5` after 2026-10-15, `gemini-3.1-flash-lite` before 2027-05-07.
