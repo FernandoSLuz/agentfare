@@ -107,6 +107,8 @@ AgentFare reads both forms and follows the same rule: a compressed rollout with 
 
 Decompression is the standard library's (`compression.zstd`), which exists from Python 3.14 on, and AgentFare adds no dependency for it. On Python 3.11 to 3.13 a compressed rollout is found and counted and never opened. Every command that ingests says so in one warning (`2 compressed logs were not read: decompressing them needs Python 3.14 or newer, and this is Python 3.12. Their sessions are missing from every total`), `ingest --json` counts them in `files_unsupported`, and `agentfare doctor` warns on the Codex logs line. Such a file is not marked as read, so the first run on a newer Python reads it.
 
+**Long lines.** A rollout is read one line at a time, and a line can be large, because the output of a tool call is stored whole in one line. AgentFare holds at most 128 MiB of a line in memory. Of a longer line it keeps the first 4 KiB, which say when the record was written and what kind it is, and reads past the rest. Such a record still counts as an event of the session, and nothing else is read from it. For a tool output that long, the call is still counted and its failure is not, unless another record reports it. A record with tokens that long would not be billed. In the rollouts this was checked against on 2026-12-08 the longest line is the output of a tool call, 75 MiB, and the longest record the token counts depend on is 51 KiB. The limit exists because a compressed rollout of a few kilobytes can decompress into one line of gigabytes. It applies to the plain form too, so a rollout gives the same record in both forms.
+
 ### Records that matter
 
 | `type` and payload `type` | Used for |

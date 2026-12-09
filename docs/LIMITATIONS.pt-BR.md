@@ -19,6 +19,7 @@ Os números do AgentFare são estimativas. Leia esta lista antes de agir com bas
 * As chamadas que o Gemini CLI faz fora do chat (o roteador dele, resumos de compactação, ferramentas de web) não estão nos arquivos de sessão e, portanto, nem nos totais.
 * O `codex-auto-review` não tem preço publicado, então o gasto dele fica fora de todo total em dólar até você mesmo definir um preço.
 * O Codex pode comprimir os logs das conversas em que não escreve há uma semana (`.jsonl.zst`). O AgentFare lê esses arquivos no Python 3.14 ou mais novo. No Python 3.11 a 3.13 ele os encontra, avisa quantos deixou de fora, e as sessões deles faltam em todo total (veja [Codex CLI](LOG-FORMATS.md#codex-cli)).
+* Uma linha de um log do Codex com mais de 128 MiB não é lida inteira: só o horário dela conta. A maior linha encontrada até agora é a saída de 75 MiB de uma chamada de ferramenta (veja [Codex CLI](LOG-FORMATS.md#codex-cli)).
 * Sobretaxas de contexto longo, modo rápido, preços de lote e regionais e tarifas de armazenamento de cache não são modelados. A tabela guarda o nível base.
 
 ## Velocidade e atualidade
