@@ -72,7 +72,7 @@ O `agentfare ingest --full` lê todos os logs de novo sem apagar nada.
 <details>
 <summary>Como deixo um projeto de fora?</summary>
 
-O AgentFare 0.1.0 não tem um ajuste de exclusão. Os relatórios já escondem os nomes de projeto, a menos que você passe `--show-projects`, e o `--project` mostra um projeto. Para manter as sessões de um projeto fora do banco de dados, aponte `sources` para as pastas que você quer. O Claude Code guarda uma pasta por projeto em `~/.claude/projects`, então você pode listar todas menos uma. Depois apague o banco de dados para que as linhas antigas saiam e rode o `agentfare ingest`. Os logs do Codex CLI e do Gemini CLI não são agrupados por projeto, então isso funciona só para o Claude Code.
+O AgentFare 0.2.0 não tem um ajuste de exclusão. Os relatórios já escondem os nomes de projeto, a menos que você passe `--show-projects`, e o `--project` mostra um projeto. Para manter as sessões de um projeto fora do banco de dados, aponte `sources` para as pastas que você quer. O Claude Code guarda uma pasta por projeto em `~/.claude/projects`, então você pode listar todas menos uma. Depois apague o banco de dados para que as linhas antigas saiam e rode o `agentfare ingest`. Os logs do Codex CLI e do Gemini CLI não são agrupados por projeto, então isso funciona só para o Claude Code.
 
 </details>
 

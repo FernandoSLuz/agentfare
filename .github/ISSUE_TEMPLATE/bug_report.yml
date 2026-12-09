@@ -33,7 +33,7 @@ body:
     attributes:
       label: AgentFare version
       description: The output of `agentfare --version`.
-      placeholder: agentfare 0.1.0
+      placeholder: agentfare 0.2.0
     validations:
       required: true
   - type: dropdown

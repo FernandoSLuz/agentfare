@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentfare"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first cost router for AI coding agents: reads your Claude Code, Codex CLI and Gemini CLI logs, prices them, and tells you where a cheaper model would have done the job."
 readme = "README.md"
 requires-python = ">=3.11"
