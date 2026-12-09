@@ -306,16 +306,22 @@ models:
     checked: 2026-09-30
     note: Standard table of the pricing page, read in its Markdown view because the HTML view draws only three rows per table without JavaScript. The gpt-5.6-luna model page shows the same input, cached and output rates and states the 1.25x cache-write rule, without a cache-write row. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Reasoning tokens are billed as output.
 
-  # gpt-5.6-sol | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-09-30
+  # gpt-5.6-sol | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-12-08
   gpt-5.6-sol:
     provider: openai
-    input: 4.0
-    cached_input: 0.40
-    output: 20.0
-    cache_write: 5.0
+    input: 5.0
+    cached_input: 0.50
+    output: 30.0
+    cache_write: 6.25
     source: https://developers.openai.com/api/docs/pricing.md
-    checked: 2026-09-30
-    note: Promotional price, available at least through 2026-11-21 according to the pricing and model pages, which do not say what it becomes afterwards (re-check the row then). Standard table of the pricing page, read in its Markdown view because the HTML view draws only three rows per table without JavaScript; the page's Cyber models table repeats the same rates and the gpt-5.6-sol model page shows the same input, cached and output rates. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Reasoning tokens are billed as output. The gpt-5.6 alias routes to this model.
+    checked: 2026-12-08
+    note: Standard table of the pricing page, read in its Markdown view. cache_write is the 30-minute rate; a 12-hour cache write costs 12.50 and is not modelled. Promotional price (4.00 / 0.40 / 5.00 / 20.00) ran at least through 2026-11-21 and has ended; no page gives the exact end date, so before uses 2026-11-22 as the earliest possible day of the list price. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Reasoning tokens are billed as output. The gpt-5.6 alias routes to this model.
+    before:
+      - until: 2026-11-22
+        input: 4.0
+        cached_input: 0.40
+        output: 20.0
+        cache_write: 5.0
 
   # gpt-5.6-terra | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-09-30
   gpt-5.6-terra:

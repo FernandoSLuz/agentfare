@@ -4,7 +4,7 @@
 
 ## Pricing sources
 
-Every price was read from the provider's own pricing or model page, in US dollars per million tokens, on the date in the Checked column: 2026-09-30, except for `claude-fable-5-2` and `claude-haiku-5-5`, read on 2026-12-07, and for `claude-sonnet-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemini-2.5-pro` and the seven Gemini rows that Google's pricing page still lists (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` and `gemini-2.5-flash-lite`), read on 2026-12-08. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, four rows keep an earlier price across a dated change, and a few prices carry a date that will change them.
+Every price was read from the provider's own pricing or model page, in US dollars per million tokens, on the date in the Checked column: 2026-09-30, except for `claude-fable-5-2` and `claude-haiku-5-5`, read on 2026-12-07, and for `claude-sonnet-5-5`, `gpt-5.6-sol`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemini-2.5-pro` and the seven Gemini rows that Google's pricing page still lists (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` and `gemini-2.5-flash-lite`), read on 2026-12-08. [docs/PRICING-SOURCES.md](PRICING-SOURCES.md) records what was read where and what is ambiguous. Three models have no verified price, five rows keep an earlier price across a dated change, and a few prices carry a date that will change them.
 
 <details>
 <summary>The price table, the unverified models and the dated prices</summary>
@@ -40,7 +40,7 @@ A `-` means the provider publishes no separate price, so the input price applies
 | `gemini-3.8-flash` | 1.50 | 0.15 | 7.50 | - | - | <https://aistudio.google.com/docs/pricing.md> | 2026-12-08 |
 | `codex-auto-review` | unverified | unverified | unverified | - | - | <https://learn.chatgpt.com/docs/sandboxing/auto-review> | 2026-09-30 |
 | `gpt-5.6-luna` | 0.20 | 0.02 | 1.20 | 0.25 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-09-30 |
-| `gpt-5.6-sol` | 4.00 | 0.40 | 20.00 | 5.00 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-09-30 |
+| `gpt-5.6-sol` | 5.00 | 0.50 | 30.00 | 6.25 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-12-08 |
 | `gpt-5.6-terra` | 2.00 | 0.20 | 12.00 | 2.50 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-09-30 |
 | `gpt-6-astra` | 10.00 | 1.00 | 50.00 | 12.50 | - | <https://developers.openai.com/api/docs/pricing> | 2026-09-30 |
 | `gpt-6-luna` | 0.10 | 0.01 | 0.50 | 0.125 | - | <https://developers.openai.com/api/docs/pricing.md> | 2026-12-08 |
@@ -61,16 +61,16 @@ Three models have no verified price, so their spend is left out of dollar totals
 - `gemini-3-flash` is an id Gemini CLI 0.60.0 uses, which Google's pricing page does not list (it lists `gemini-3-flash-preview`).
 - `gemini-3-pro-preview` was shut down on 2026-03-09 and is no longer on the pricing page.
 
-Four rows keep an earlier price across a dated change:
+Five rows keep an earlier price across a dated change:
 
 - `claude-sonnet-5-5`: cache reads cost $0.20 per 1M tokens from the release of the model on 2026-09-28 until 2026-10-06, and $0.10 since 2026-10-07: the release notes of the provider give the day. The row holds $0.10 and keeps $0.20 for the days before ([A price that changed](#a-price-that-changed)). A session from before that day is priced as it was billed, and the sessions of `agentfare demo`, which are from September 2026, are among them.
 - `gemini-2.5-pro`: Google's deprecations page states that from 2026-12-01 API requests automatically route to Gemini 3.8 Flash at its rates. Usage through 2026-11-30 keeps $1.25 input, $0.125 cached input and $10.00 output (the sessions of `agentfare demo` are from September 2026 and do not change); from 2026-12-01 through 2026-12-31 it is priced at $0.75, $0.075 and $3.75; from 2027-01-01 at $1.50, $0.15 and $7.50 ([A price that changed](#a-price-that-changed)).
 - `gemini-3.6-flash`: introductory pricing is $0.75 input, $0.075 cached input and $3.75 output through 2026-12-31, and Google's pricing page lists $1.50, $0.15 and $7.50 starting 2027-01-01. The row holds the 2027-01-01 prices and keeps the introductory ones through 2026-12-31 under `before` ([A price that changed](#a-price-that-changed)).
 - `gemini-3.8-flash`: introductory pricing is $0.75 input, $0.075 cached input and $3.75 output through 2026-12-31, and Google's pricing page lists $1.50, $0.15 and $7.50 starting 2027-01-01. The row holds the 2027-01-01 prices and keeps the introductory ones through 2026-12-31 under `before` ([A price that changed](#a-price-that-changed)).
+- `gpt-5.6-sol`: the promotional price ($4.00 input, $0.40 cached input, $5.00 cache write and $20.00 output) ran at least through 2026-11-21 and has ended; on 2026-12-08 the pricing page lists $5.00 input, $0.50 cached input, $6.25 cache write and $30.00 output. Since no page gives the exact end date, the row holds the list price and keeps the promotional price through 2026-11-21, with 2026-11-22 as the earliest possible day of the list price ([A price that changed](#a-price-that-changed)); usage between 2026-11-22 and the actual end of the promotion is over-counted.
 
 Some other prices carry a date that will change them:
 
-- `gpt-5.6-sol` holds its promotional price, read on 2026-09-30 and available at least through 2026-11-21. The promotion has ended: on 2026-12-08 the pricing page lists $5.00, $0.50 and $30.00. The row keeps the promotional price, because the sessions from the promotion were billed at it and no page gives the day the promotion ended, which the row would need to hold both prices ([A price that changed](#a-price-that-changed)). A session from after the promotion is under-counted by 20% on input and cache reads and by a third on output.
 - `gemini-3.7-flash` had an introductory price through 2026-12-31 and is no longer listed on Google's pricing page (read on 2026-09-30).
 - `gemini-3.1-flash-lite` is listed for shutdown on 2027-05-07 at the earliest.
 - `claude-haiku-4-5` is active, and the deprecations page gives 2026-10-15 as the earliest retirement date.
