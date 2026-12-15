@@ -1,27 +1,22 @@
 **English** | [Português (Brasil)](README.pt-BR.md)
 
+# AgentFare
+
+**What did each coding task cost?** AgentFare reads local session logs from Claude Code, Codex CLI and Gemini CLI. Compare projects, price the same tokens on another model and preview a model choice for your next task.
+
+[Quick start](#quick-start) | [Screenshots](docs/SCREENSHOTS.md) | [Configuration](docs/CONFIGURATION.md#configuration-in-60-seconds) | [Limitations](#limitations) | [FAQ](#faq-and-troubleshooting) | [Documentation](#documentation)
+
+<a href="https://buymeacoffee.com/fernandosluz"><img src=".github/buy-me-a-coffee.png" alt="Buy Me a Coffee to support AgentFare" width="154" align="middle"></a>
+
 <p align="center">
   <img src="docs/images/hero.png" alt="AgentFare banner: know what your AI coding agents cost and route the routine work to cheaper models. A card compares $193.96 spent on invented sessions with $152.42 under the router, which is 21.4% less." width="100%">
 </p>
 
-# AgentFare
+*Example with 45 synthetic sessions.* For usage with known prices, the estimate drops from $193.96 to $152.42. This calculation holds token counts constant. Output quality and actual savings can vary.
 
-Know what your AI coding agents cost, and where a cheaper model would have done the job.
+[![CI](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml/badge.svg)](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Python 3.11 or newer](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml) [![Platforms: Linux and macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-lightgrey.svg)](docs/GETTING-STARTED.md#requirements-and-where-agentfare-reads) [![Local-first, no telemetry](https://img.shields.io/badge/local--first-no%20telemetry-brightgreen.svg)](docs/HOW-IT-WORKS.md#privacy)
 
-[![CI](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml/badge.svg)](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.11 or newer](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
-[![Platforms: Linux and macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-lightgrey.svg)](docs/GETTING-STARTED.md#requirements-and-where-agentfare-reads)
-[![Local-first, no telemetry](https://img.shields.io/badge/local--first-no%20telemetry-brightgreen.svg)](docs/HOW-IT-WORKS.md#privacy)
-[![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-fernandosluz-FFDD00.svg?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/fernandosluz)
-
-[Quick start](#quick-start) | [Screenshots](docs/SCREENSHOTS.md) | [Configuration](docs/CONFIGURATION.md#configuration-in-60-seconds) | [Limitations](#limitations) | [FAQ](#faq-and-troubleshooting) | [Documentation](#documentation)
-
-AgentFare reads the session logs that Claude Code, Codex CLI and Gemini CLI already write on your machine and prices each session from its token counts. It shows where a cheaper model would probably have done the job, and it can pick a model for your next task before you start it. Sessions live in a local SQLite file, prices in a YAML table you can edit, and nothing leaves your machine except the optional `agentfare prices --refresh`.
-
-Token prices differ a lot between models. In this repository's price table `gpt-6-astra` costs $10.00 per million input tokens and `gpt-6-luna` costs $0.10, a factor of 100. An agent that stays on its most expensive model for every task pays that rate for small jobs too, so renaming a variable costs the same per token as designing a migration. A spend report gives you the total. AgentFare also estimates how much of it a cheaper model would probably have saved. `advise` looks back over your sessions and re-prices each one on a cheaper model when it looks small enough. `run` looks ahead: it picks a model for a task from the prompt and the size of the repository, shows the pick and an estimated cost, and starts your agent only after you confirm. The savings are estimates and the project is alpha, so read the [Limitations](#limitations) before you act on a number.
-
-![Terminal recording of agentfare init, summary, advise and a run dry run on invented sessions](docs/images/demo.gif)
+Use `advise` to review past sessions or `run --dry-run` to see the recommendation before launching an agent. History stays in a local SQLite database and you can edit prices in YAML. See the [limitations](#limitations) of this alpha.
 
 ## Try it in 10 seconds
 
@@ -38,6 +33,12 @@ agentfare demo                          # spend, top 3 pieces of advice, next st
 agentfare demo --keep ./agentfare-demo  # keep the invented data to explore it
 agentfare demo --report week.html       # also write the report of the demo week
 ```
+
+<details><summary>Watch the terminal demo</summary>
+
+![Terminal recording of agentfare init, summary, advise and a run dry run on invented sessions](docs/images/demo.gif)
+
+</details>
 
 ## Quick start
 

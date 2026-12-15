@@ -1,27 +1,22 @@
 [English](README.md) | **Português (Brasil)**
 
+# AgentFare
+
+**Quanto custa cada tarefa do seu agente de código?** O AgentFare lê os registros locais do Claude Code, do Codex CLI e do Gemini CLI. Compare o custo por projeto, veja como o preço muda com outro modelo e simule a próxima tarefa no terminal.
+
+[Início rápido](#início-rápido) | [Capturas de tela](docs/SCREENSHOTS.pt-BR.md) | [Configuração](docs/CONFIGURATION.pt-BR.md#configuração-em-60-segundos) | [Limitações](#limitações) | [FAQ](#perguntas-frequentes-e-solução-de-problemas) | [Documentação](#documentação)
+
+<a href="https://buymeacoffee.com/fernandosluz"><img src=".github/buy-me-a-coffee.png" alt="Buy Me a Coffee para apoiar o AgentFare" width="154" align="middle"></a>
+
 <p align="center">
   <img src="docs/images/hero.png" alt="Banner do AgentFare: saiba quanto seus agentes de código com IA custam e mande o trabalho de rotina para modelos mais baratos. Um cartão compara US$ 193,96 gastos em sessões inventadas com US$ 152,42 com o roteador, ou 21,4% a menos." width="100%">
 </p>
 
-# AgentFare
+*Exemplo com 45 sessões fictícias.* Para as sessões com preço conhecido, a simulação passa de US$ 193,96 para US$ 152,42. O cálculo mantém a mesma contagem de tokens. A qualidade das respostas e a economia real podem variar.
 
-Saiba quanto seus agentes de código com IA custam e onde um modelo mais barato teria dado conta do trabalho.
+[![CI](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml/badge.svg)](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml) [![Licença: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Python 3.11 ou mais novo](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml) [![Plataformas: Linux e macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-lightgrey.svg)](docs/GETTING-STARTED.pt-BR.md#requisitos-e-onde-o-agentfare-lê) [![Local primeiro, sem telemetria](https://img.shields.io/badge/local--first-no%20telemetry-brightgreen.svg)](docs/HOW-IT-WORKS.pt-BR.md#privacidade)
 
-[![CI](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml/badge.svg)](https://github.com/FernandoSLuz/agentfare/actions/workflows/ci.yml)
-[![Licença: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.11 ou mais novo](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
-[![Plataformas: Linux e macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-lightgrey.svg)](docs/GETTING-STARTED.pt-BR.md#requisitos-e-onde-o-agentfare-lê)
-[![Local primeiro, sem telemetria](https://img.shields.io/badge/local--first-no%20telemetry-brightgreen.svg)](docs/HOW-IT-WORKS.pt-BR.md#privacidade)
-[![Me pague um café](https://img.shields.io/badge/buy%20me%20a%20coffee-fernandosluz-FFDD00.svg?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/fernandosluz)
-
-[Início rápido](#início-rápido) | [Capturas de tela](docs/SCREENSHOTS.pt-BR.md) | [Configuração](docs/CONFIGURATION.pt-BR.md#configuração-em-60-segundos) | [Limitações](#limitações) | [FAQ](#perguntas-frequentes-e-solução-de-problemas) | [Documentação](#documentação)
-
-O AgentFare lê os logs de sessão que o Claude Code, o Codex CLI e o Gemini CLI já gravam na sua máquina e calcula o preço de cada sessão a partir da contagem de tokens. Ele mostra onde um modelo mais barato provavelmente teria dado conta do trabalho e pode escolher um modelo para a sua próxima tarefa antes de você começá-la. As sessões ficam em um arquivo SQLite local, os preços em uma tabela YAML que você pode editar, e nada sai da sua máquina, exceto o `agentfare prices --refresh`, que é opcional.
-
-Os preços dos tokens variam muito entre modelos. Na tabela de preços deste repositório, o `gpt-6-astra` custa US$ 10,00 por milhão de tokens de entrada e o `gpt-6-luna` custa US$ 0,10, uma diferença de 100 vezes. Um agente que fica no modelo mais caro em todas as tarefas paga essa taxa também nos trabalhos pequenos, então renomear uma variável custa o mesmo por token que projetar uma migração. Um relatório de gastos entrega o total. O AgentFare também estima quanto desse total um modelo mais barato provavelmente teria economizado. O `advise` olha para trás, sobre as suas sessões, e recalcula cada uma em um modelo mais barato quando ela parece pequena o bastante. O `run` olha para a frente: escolhe um modelo para uma tarefa a partir do prompt e do tamanho do repositório, mostra a escolha e uma estimativa de custo, e só inicia o seu agente depois de você confirmar. As economias são estimativas e o projeto está em alfa, então leia as [Limitações](#limitações) antes de agir com base em um número.
-
-![Gravação do terminal com agentfare init, summary, advise e uma simulação de run em sessões inventadas](docs/images/demo.gif)
+Com `advise`, você revisa o histórico. Com `run --dry-run`, vê a recomendação antes de iniciar o agente. O histórico fica em SQLite na sua máquina e você pode ajustar os preços em YAML. Consulte as [limitações](#limitações) desta versão alfa.
 
 ## Teste em 10 segundos
 
@@ -38,6 +33,12 @@ agentfare demo                          # spend, top 3 pieces of advice, next st
 agentfare demo --keep ./agentfare-demo  # keep the invented data to explore it
 agentfare demo --report week.html       # also write the report of the demo week
 ```
+
+<details><summary>Ver o AgentFare no terminal</summary>
+
+![Gravação do terminal com agentfare init, summary, advise e uma simulação de run em sessões inventadas](docs/images/demo.gif)
+
+</details>
 
 ## Início rápido
 
