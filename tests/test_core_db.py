@@ -375,6 +375,13 @@ class TestOpenReadOnly:
             Store.open_read_only(tmp_path / "missing" / "fare.db")
         assert list(tmp_path.iterdir()) == []
 
+    def test_a_database_path_with_uri_special_characters_opens_read_only(self, tmp_path: Path, make_record: Make) -> None:
+        db = tmp_path / "dir with spaces" / "fare#1?v%2.db"
+        with Store(db) as store:
+            store.upsert_session(make_record("s1"))
+        with Store.open_read_only(db) as ro:
+            assert ro.count() == 1
+
 
 def damage_data_pages(db: Path) -> None:
     """Keep the header and the schema page, so the file still opens, and overwrite every page after them with garbage."""

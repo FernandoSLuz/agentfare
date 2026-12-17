@@ -32,7 +32,9 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 @pytest.fixture(autouse=True)
 def isolated_machine(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    home = str(tmp_path_factory.mktemp("home"))
+    monkeypatch.setenv("HOME", home)
+    monkeypatch.setenv("USERPROFILE", home)
     monkeypatch.setenv("AGENTFARE_HOME", str(tmp_path_factory.mktemp("agentfare-home")))
     monkeypatch.delenv("AGENTFARE_CONFIG", raising=False)
     monkeypatch.delenv("AGENTFARE_NOW", raising=False)

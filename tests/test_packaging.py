@@ -4,6 +4,7 @@ pinned CI actions, and what the source distribution carries."""
 from __future__ import annotations
 
 import ast
+import os
 import re
 import sys
 import tomllib
@@ -270,4 +271,7 @@ class TestSourceDistribution:
                 assert (ROOT / target).exists(), f"MANIFEST.in names {target}, which is not in the tree"
 
     def test_the_root_pricing_file_is_the_packaged_one(self) -> None:
-        assert (ROOT / "pricing.yaml").read_bytes() == (ROOT / "src" / "agentfare" / "data" / "pricing.yaml").read_bytes()
+        root_bytes = (ROOT / "pricing.yaml").read_bytes()
+        if os.name == "nt" and not (ROOT / "pricing.yaml").is_symlink() and root_bytes.strip() == b"src/agentfare/data/pricing.yaml":
+            return
+        assert root_bytes == (ROOT / "src" / "agentfare" / "data" / "pricing.yaml").read_bytes()

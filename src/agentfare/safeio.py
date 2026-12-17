@@ -63,7 +63,8 @@ def write_text_atomic(target: Path, text: str) -> None:
                 mode = stat.S_IMODE(target.stat().st_mode)
             except FileNotFoundError:
                 mode = PRIVATE_FILE
-            os.fchmod(fh.fileno(), mode)
+            if hasattr(os, "fchmod"):
+                os.fchmod(fh.fileno(), mode)
         os.replace(name, target)
     except BaseException:
         Path(name).unlink(missing_ok=True)
@@ -79,10 +80,14 @@ def write_new_file(path: Path, text: str) -> None:
 
     A new file is created with ``O_CREAT | O_EXCL | O_NOFOLLOW`` and mode 0600. A regular file that is already there (last
     run's report) is overwritten and keeps its mode; a symbolic link or anything else is refused."""
-    flags = os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    flags = os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    if not hasattr(os, "O_NOFOLLOW") and os.path.islink(path):
+        raise NotWritableError(f"{path} is a symbolic link: refusing to write through it")
     try:
         fd = os.open(path, flags | os.O_CREAT | os.O_EXCL, PRIVATE_FILE)
     except FileExistsError:
+        if not hasattr(os, "O_NOFOLLOW") and os.path.islink(path):
+            raise NotWritableError(f"{path} is a symbolic link: refusing to write through it")
         try:
             fd = os.open(path, flags)  # no O_CREAT: nothing can be created through a link, and O_NOFOLLOW refuses one
         except OSError as exc:

@@ -55,7 +55,7 @@ def requirement_name(requirement: str) -> str:
 def clean_environment(home: Path, **extra: str) -> dict[str, str]:
     """A child process environment of its own: an empty HOME, no AgentFare variable, no log folder variable."""
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "LANG", "LC_ALL", "TMPDIR") if key in os.environ}
-    env.update(HOME=str(home), COLUMNS="100", **extra)
+    env.update(HOME=str(home), USERPROFILE=str(home), COLUMNS="100", **extra)
     return env
 
 
@@ -138,7 +138,10 @@ class TestPackageData:
             assert glob.glob(pattern, root_dir=PACKAGE, recursive=True), f"{pattern} matches nothing: a file moved and the wheel lost it"
 
     def test_the_price_table_the_wheel_ships_is_the_one_at_the_root(self) -> None:
-        assert (ROOT / "pricing.yaml").read_bytes() == (PACKAGE / "data" / "pricing.yaml").read_bytes()
+        root_bytes = (ROOT / "pricing.yaml").read_bytes()
+        if os.name == "nt" and not (ROOT / "pricing.yaml").is_symlink() and root_bytes.strip() == b"src/agentfare/data/pricing.yaml":
+            return
+        assert root_bytes == (PACKAGE / "data" / "pricing.yaml").read_bytes()
 
     def test_nothing_that_is_not_ours_is_packaged(self) -> None:
         for name in packaged_by_patterns():

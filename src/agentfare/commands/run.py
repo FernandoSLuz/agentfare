@@ -291,6 +291,8 @@ def _stdin_is_tty() -> bool:
 def _terminal_leads() -> bool:
     """True when this process group is the foreground group of its terminal, which then delivers Ctrl-C and Ctrl-\\ to every
     process in it, the agent included."""
+    if not (hasattr(os, "O_NOCTTY") and hasattr(os, "tcgetpgrp") and hasattr(os, "getpgrp")):
+        return False
     try:
         fd = os.open("/dev/tty", os.O_RDONLY | os.O_NOCTTY)
     except OSError:  # no terminal at all
@@ -317,7 +319,10 @@ def spawn(argv: Sequence[str], env: dict[str, str]) -> int:
 
     def relay(signum: int, _frame: object) -> None:
         if child:
-            child.send_signal(signum)
+            try:
+                child.send_signal(signum)
+            except ValueError:  # Windows only accepts SIGTERM and CTRL_*_EVENT via send_signal
+                child.terminate()
         else:  # the agent is not started yet: pass the signal on as soon as it is
             early.append(signum)
 
@@ -325,16 +330,28 @@ def spawn(argv: Sequence[str], env: dict[str, str]) -> int:
         if not _terminal_leads():
             relay(signum, frame)
 
-    handlers = {signal.SIGINT: relay_unless_terminal, signal.SIGQUIT: relay_unless_terminal, signal.SIGTERM: relay, signal.SIGHUP: relay}
+    handlers = {signal.SIGINT: relay_unless_terminal, signal.SIGTERM: relay}
+    if hasattr(signal, "SIGQUIT"):
+        handlers[signal.SIGQUIT] = relay_unless_terminal
+    if hasattr(signal, "SIGHUP"):
+        handlers[signal.SIGHUP] = relay
     previous = {
         signum: signal.signal(signum, handler)  # a handler, unlike SIG_IGN, is reset to the default in the agent
         for signum, handler in handlers.items()
         if signal.getsignal(signum) != signal.SIG_IGN
     }
     try:
-        child = subprocess.Popen(list(argv), env=env)
+        cmd = list(argv)
+        if os.name == "nt" and cmd and os.path.sep not in cmd[0] and "/" not in cmd[0]:
+            resolved = shutil.which(cmd[0], path=env.get("PATH") or env.get("Path"))
+            if resolved:
+                cmd[0] = resolved
+        child = subprocess.Popen(cmd, env=env)
         for signum in early:
-            child.send_signal(signum)
+            try:
+                child.send_signal(signum)
+            except ValueError:
+                child.terminate()
         return child.wait()
     finally:
         for signum, handler in previous.items():

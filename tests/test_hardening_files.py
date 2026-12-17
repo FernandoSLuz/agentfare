@@ -16,6 +16,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agentfare.cli import app
+from agentfare.safeio import NotWritableError, write_new_file, write_text_atomic
 
 FIXTURE_CONFIG = Path(__file__).parent / "fixtures" / "config.yaml"
 NOW = "2026-09-30T12:00:00Z"
@@ -28,7 +29,7 @@ def mode(path: Path) -> int:
 
 def cli(tmp_path: Path, *args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     """The command line in its own process under umask 022; HOME and AGENTFARE_HOME are throwaway."""
-    env = {**os.environ, "HOME": str(tmp_path / "h"), "AGENTFARE_NOW": NOW}
+    env = {**os.environ, "HOME": str(tmp_path / "h"), "USERPROFILE": str(tmp_path / "h"), "AGENTFARE_NOW": NOW}
     env.pop("AGENTFARE_HOME", None)
     env.pop("AGENTFARE_CONFIG", None)
     return subprocess.run(
@@ -187,3 +188,26 @@ class TestConfigInit:
         home = tmp_path / "home"
         result = CliRunner().invoke(app, ["--home", str(home), "config", "--init"])
         assert result.exit_code == 0 and (home / "config.yaml").is_file()
+
+
+class TestPlatformFallbacks:
+    def test_write_text_atomic_works_without_os_fchmod(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delattr(os, "fchmod", raising=False)
+        target = tmp_path / "out.yaml"
+        write_text_atomic(target, "timezone: UTC\n")
+        assert target.read_text(encoding="utf-8") == "timezone: UTC\n"
+
+    def test_write_new_file_works_and_refuses_symlinks_without_posix_open_flags(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delattr(os, "O_NOFOLLOW", raising=False)
+        monkeypatch.delattr(os, "O_NONBLOCK", raising=False)
+        regular = tmp_path / "report.md"
+        write_new_file(regular, "first")
+        write_new_file(regular, "second")
+        assert regular.read_text(encoding="utf-8") == "second"
+        victim = tmp_path / "victim.txt"
+        victim.write_text("precious", encoding="utf-8")
+        link = tmp_path / "planted.md"
+        link.symlink_to(victim)
+        with pytest.raises(NotWritableError, match="symbolic link"):
+            write_new_file(link, "overwrite")
+        assert victim.read_text(encoding="utf-8") == "precious"

@@ -1169,7 +1169,10 @@ class TestPriceGuard:
         assert "2026-09-30" in block
 
     def test_the_root_pricing_yaml_is_the_builtin_table(self) -> None:
-        assert (ROOT / "pricing.yaml").read_bytes() == builtin_pricing_path().read_bytes()
+        root_bytes = (ROOT / "pricing.yaml").read_bytes()
+        if os.name == "nt" and not (ROOT / "pricing.yaml").is_symlink() and root_bytes.strip() == b"src/agentfare/data/pricing.yaml":
+            return
+        assert root_bytes == builtin_pricing_path().read_bytes()
 
 
 # =====================================================================================================

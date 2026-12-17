@@ -29,6 +29,13 @@ def _newer_message(path: Path) -> str:
     return f"the database {path} was written by a newer agentfare; upgrade agentfare or delete the file"
 
 
+def readonly_uri(path: Path) -> str:
+    """SQLite read-only ``file:`` URI for ``path`` on POSIX and Windows without loading ``urllib.request``."""
+    posix = path.absolute().as_posix()
+    prefix = "file:" if posix.startswith("/") else "file:/"
+    return f"{prefix}{quote(posix, safe='/:')}?mode=ro"
+
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
     key            TEXT PRIMARY KEY,           -- "<agent>:<session_id>"
@@ -217,7 +224,7 @@ class Store:
         store = cls.__new__(cls)
         store.path = Path(path)
         try:
-            store.conn = sqlite3.connect(f"file:{quote(str(store.path.absolute()))}?mode=ro", uri=True, timeout=1)
+            store.conn = sqlite3.connect(readonly_uri(store.path), uri=True, timeout=1)
         except sqlite3.Error as exc:
             raise store._unusable(exc) from exc
         try:

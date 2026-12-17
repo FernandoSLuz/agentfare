@@ -22,14 +22,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import quote
 
 import typer
 from rich.text import Text
 
 from .. import __version__
 from ..config import Config, ConfigError, now_utc, validate
-from ..db import SCHEMA_VERSION, Store, StoreError
+from ..db import SCHEMA_VERSION, Store, StoreError, readonly_uri
 from ..models import AGENTS
 from ..parsers.base import ZSTD_PYTHON, this_python
 from ..pricing import PriceTable, PricingError, builtin_path, load_pricing
@@ -202,13 +201,14 @@ class Doctor:
     def _command(self) -> Check:
         found = shutil.which("agentfare")
         running = sys.argv[0] if sys.argv else ""
-        data = {"path": found, "running": running if Path(running).name == "agentfare" else None}
+        is_agentfare = Path(running).name == "agentfare" or (os.name == "nt" and Path(running).name.lower() == "agentfare.exe")
+        data = {"path": found, "running": running if is_agentfare else None}
         if not found:
             # `python -m agentfare` needs the interpreter that has agentfare: for uv and pipx that is the one inside the tool's own
             # environment, not the `python` on PATH, so it is named in full.
             runner = "python" if _installer() == "pip" else (tilde(sys.executable) if sys.executable else "python")
             return Check("command", "agentfare on PATH", WARN, f"the agentfare command is not on PATH ({runner} -m agentfare still works)", _path_fix(), data=data)
-        if Path(running).name == "agentfare" and os.path.realpath(running) != os.path.realpath(found):
+        if is_agentfare and os.path.realpath(running) != os.path.realpath(found):
             return Check("command", "agentfare on PATH", WARN,
                          f"PATH finds {tilde(found)} first, but this is {tilde(running)}: another install shadows it",
                          "keep one of them (pip uninstall agentfare, or uv tool uninstall agentfare) or put the folder of the one you want first on PATH", data=data)
@@ -326,7 +326,7 @@ class Doctor:
         if not data["writable"]:
             return Check("data_dir", "Data directory", FAIL, f"{tilde(home)} is not writable (permissions {data['mode']})",
                          f"chmod u+rwx {_quote(home)}, or {outside}", data=data)
-        if open_to_others(data["mode"]):
+        if os.name != "nt" and open_to_others(data["mode"]):
             return Check("data_dir", "Data directory", WARN, f"{tilde(home)} has permissions {data['mode']}: other users can look inside it",
                          f"chmod 700 {_quote(home)} (it holds project names and token counts)", data=data)
         return Check("data_dir", "Data directory", OK, f"{tilde(home)} (permissions {data['mode']})", data=data)
@@ -367,7 +367,7 @@ class Doctor:
         last = f", last stored {facts['last']}{f' ({ago})' if ago else ''}" if facts["last"] else ""
         check = Check("database", "Database", OK,
                       f"{tilde(path)}: {plural(sessions, 'session')}, schema {version}, permissions {data['mode']}{last}", data=data)
-        if open_to_others(data["mode"]):
+        if os.name != "nt" and open_to_others(data["mode"]):
             check.worsen(WARN, f"chmod 600 {_quote(path)} (it holds project names and token counts)")
         if not data["writable"]:
             check.detail += "; it is read-only, so AgentFare cannot add new sessions"
@@ -493,7 +493,7 @@ class Doctor:
 # ---- helpers ---------------------------------------------------------------------------------------------------------------
 def _inspect(path: Path) -> dict[str, Any]:
     """What a database holds, read through a read-only connection: nothing is created, upgraded or stamped."""
-    with closing(sqlite3.connect(f"file:{quote(str(path.absolute()))}?mode=ro", uri=True, timeout=1)) as conn:
+    with closing(sqlite3.connect(readonly_uri(path), uri=True, timeout=1)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     facts: dict[str, Any] = {"version": version, "tables": tables, "sessions": None, "last": None, "models": [], "reread": False}

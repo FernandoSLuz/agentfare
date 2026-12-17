@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import os
-import pty
 import random
 import re
 import select
@@ -324,6 +323,15 @@ def test_agents_are_found_by_the_basename_of_the_command() -> None:
     custom = {**agents, "mine": {"commands": ["mine", "/opt/bin/mine-cli"], "model_flag": "-M"}, "bare": {"commands": "bare", "model_flag": None}}
     assert resolve_agent(custom, "mine-cli").model_flag == "-M"  # type: ignore[union-attr]
     assert resolve_agent(custom, "bare").model_flag is None  # type: ignore[union-attr]
+
+
+def test_windows_command_paths_and_extensions_match_configured_agents(monkeypatch: pytest.MonkeyPatch) -> None:
+    agents = DEFAULT_CONFIG["agents"]
+    monkeypatch.setattr(os, "name", "nt")
+    assert resolve_agent(agents, r"C:\Users\dev\AppData\Roaming\npm\claude.cmd").name == "claude"  # type: ignore[union-attr]
+    assert resolve_agent(agents, "CLAUDE.EXE").name == "claude"  # type: ignore[union-attr]
+    assert resolve_agent(agents, r"C:\Users\dev\bin\Codex.BAT").name == "codex"  # type: ignore[union-attr]
+    assert resolve_agent(agents, "claude-code.exe") is None
 
 
 @pytest.mark.parametrize(
@@ -1564,8 +1572,10 @@ def read_terminal(master: int, until: bytes | None) -> bytes:
 def test_the_keys_of_a_real_terminal_reach_the_agent_once_and_the_wrapper_waits(world: World, key: bytes, name: str, code: int) -> None:
     """The wrapper started the way a shell starts a foreground job: its own session, a pseudo-terminal as controlling terminal."""
     try:
+        import pty
+
         master, slave = pty.openpty()
-    except OSError:
+    except (ImportError, OSError):
         pytest.skip("no pseudo-terminals here")
     install(world, "sleepy", SLEEPY)
     launcher = "import fcntl, os, sys, termios; os.setsid(); fcntl.ioctl(0, termios.TIOCSCTTY, 0); os.execv(sys.executable, [sys.executable, '-c', sys.argv[1], *sys.argv[2:]])"
@@ -1664,3 +1674,11 @@ def test_the_run_help_says_which_arguments_are_shown() -> None:
     out = CliRunner().invoke(app, ["run", "--help"], env={"COLUMNS": "120"})
     text = " ".join(out.stdout.split())
     assert "<arg: N chars>" in text and "--api-key" in text and "subcommand words" in text and "model flag" in text
+
+
+def test_spawn_and_terminal_detection_work_without_posix_signals_or_tty_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delattr(os, "O_NOCTTY", raising=False)
+    monkeypatch.delattr(signal, "SIGQUIT", raising=False)
+    monkeypatch.delattr(signal, "SIGHUP", raising=False)
+    assert run_module._terminal_leads() is False
+    assert run_module.spawn([sys.executable, "-c", "import sys; sys.exit(7)"], dict(os.environ)) == 7

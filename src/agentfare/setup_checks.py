@@ -33,8 +33,8 @@ SCAN_SECONDS = 5.0  # and so is one that takes longer than this to walk
 def tilde(path: str | os.PathLike[str]) -> str:
     """``path`` with the home directory written as ``~``: the way a person writes it, and it keeps pasted output private."""
     text = os.fspath(path)
-    home = os.path.expanduser("~").rstrip("/")
-    if len(home) > 1 and (text == home or text.startswith(home + "/")):
+    home = os.path.expanduser("~").rstrip("/\\")
+    if len(home) > 1 and (text == home or text.startswith(home + os.sep) or text.startswith(home + "/")):
         return "~" + text[len(home):]
     return text
 

@@ -18,10 +18,11 @@ from agentfare.config import Config, ConfigError
 from agentfare.pricing import PricingError, load_pricing, parse_pricing
 
 GUARD = """
-import resource, sys
+import sys
 try:
+    import resource
     resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))  # a MemoryError, not a frozen machine, when a bomb is expanded
-except (ValueError, OSError):  # macOS does not let a process lower this limit; the 5 s timeout still catches a bomb
+except (ImportError, ValueError, OSError):  # Windows has no resource module and macOS refuses to lower this limit; the 5 s timeout still catches a bomb
     pass
 """
 

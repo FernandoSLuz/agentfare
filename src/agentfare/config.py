@@ -441,7 +441,7 @@ class Config:
             if os.path.lexists(target):  # replaced through a new file, so a link is updated where it points and a mode is kept
                 write_text_atomic(target.resolve(), DEFAULT_CONFIG_YAML)
             else:
-                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, PRIVATE_FILE)
+                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), PRIVATE_FILE)
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
                     fh.write(DEFAULT_CONFIG_YAML)
         except OSError as exc:

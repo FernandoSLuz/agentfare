@@ -28,6 +28,7 @@ from agentfare.cli import app
 from agentfare.commands import doctor as doctor_mod
 from agentfare.db import SCHEMA_VERSION, Store
 from agentfare.pricing import PriceTable, builtin_path, dump_pricing, load_pricing
+from agentfare.setup_checks import tilde
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FIXTURE_CONFIG = FIXTURES / "config.yaml"
@@ -308,6 +309,15 @@ class TestCommandOnPath:
         monkeypatch.setattr(sys, "argv", ["/venv/bin/agentfare", "doctor"])
         _, found = checks(home=data_dir, env={"PATH": str(bin_dir)})
         assert found["command"]["status"] == "warn" and str(other) in found["command"]["detail"] and "/venv/bin/agentfare" in found["command"]["detail"]
+
+    def test_tilde_shortens_windows_home_paths(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(os, "sep", "\\")
+        monkeypatch.setattr(os.path, "expanduser", lambda p: r"C:\Users\dev" if p == "~" else p)
+        assert tilde(r"C:\Users\dev") == "~"
+        assert tilde(r"C:\Users\dev\.agentfare\agentfare.db") == r"~\.agentfare\agentfare.db"
+        assert tilde(r"C:\Users\demo\.agentfare") == r"C:\Users\demo\.agentfare"
+        monkeypatch.setattr(os.path, "expanduser", lambda p: r"C:\work\de" if p == "~" else p)
+        assert tilde(r"C:\work\dev\.agentfare") == r"C:\work\dev\.agentfare"
 
 
 # ---- the config file -----------------------------------------------------------------------------------------------

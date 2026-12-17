@@ -12,6 +12,7 @@ follows it, exactly as the agent's own parser does, so a prompt written after on
 
 from __future__ import annotations
 
+import ntpath
 import os
 import re
 import shlex
@@ -38,12 +39,23 @@ class Agent:
     model_flag: str | None  # None: the config says no flag is known, so a model cannot be handed over
 
 
+def _command_key(command: str) -> str:
+    """Basename used to match a configured agent command; on Windows strip common executable extensions case-insensitively."""
+    if os.name == "nt":
+        name = ntpath.basename(command)
+        stem, ext = ntpath.splitext(name)
+        if ext.lower() in (".exe", ".cmd", ".bat", ".com"):
+            name = stem
+        return name.lower()
+    return os.path.basename(command)
+
+
 def resolve_agent(agents: Any, command: str) -> Agent | None:
     """The configured agent whose ``commands`` list holds ``command`` (compared by basename); None for an unknown command."""
     if not isinstance(agents, Mapping):
         raise ConfigError("agents must map each agent name to its commands and model_flag")
     found: Agent | None = None
-    wanted = os.path.basename(command)
+    wanted = _command_key(command)
     for name, spec in agents.items():
         if not isinstance(spec, Mapping):
             raise ConfigError(f"agents.{name} must be a mapping with commands and model_flag")
@@ -53,7 +65,7 @@ def resolve_agent(agents: Any, command: str) -> Agent | None:
         flag = spec.get("model_flag")
         if flag is not None and not (isinstance(flag, str) and is_option_name(flag.strip())):
             raise ConfigError(f"agents.{name}.model_flag must be an option such as --model or -m, or null")
-        if found is None and wanted in {os.path.basename(c.strip()) for c in commands}:
+        if found is None and wanted in {_command_key(c.strip()) for c in commands}:
             found = Agent(str(name), flag.strip() if flag else None)
     return found
 
