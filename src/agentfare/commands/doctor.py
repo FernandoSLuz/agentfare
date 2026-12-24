@@ -31,7 +31,7 @@ from ..config import Config, ConfigError, now_utc, validate
 from ..db import SCHEMA_VERSION, Store, StoreError, readonly_uri
 from ..models import AGENTS
 from ..parsers.base import ZSTD_PYTHON, this_python
-from ..pricing import PriceTable, PricingError, builtin_path, load_pricing
+from ..pricing import PriceTable, PricingError, builtin_path, load_pricing, missing_builtin_models
 from ..render import emit_json, plain, plural
 from ..setup_checks import (
     AgentScan, RELOCATION_VARIABLES, count_text, human_size, mode_text, nearest_existing, open_to_others, scan_agents, tilde,
@@ -413,9 +413,14 @@ class Doctor:
             detail += f", oldest price check {oldest.isoformat()} ({_days_ago((today - oldest).days)})"
         if unverified:
             detail += f"; {len(unverified)} without a verified price, left out of dollar totals: {_names(unverified)}"
+        missing = [] if builtin else missing_builtin_models(table)
         data = {"source": "builtin" if builtin else "override", "path": str(table.path or builtin_path()), "models": len(models),
-                "unverified": unverified, "oldest_checked": oldest.isoformat() if oldest else None, "stale": len(stale)}
+                "unverified": unverified, "oldest_checked": oldest.isoformat() if oldest else None, "stale": len(stale),
+                "missing_builtin": missing}
         check = Check("price_table", "Price table", OK, detail, data=data)
+        if missing:
+            check.detail += f"; missing {len(missing)} built-in model{'s' if len(missing) != 1 else ''}: {_names(missing)}"
+            check.worsen(WARN, f"delete {tilde(table.path or override)} to go back to the built-in table, or copy the missing models into it (run agentfare prices to inspect)")
         if stale:
             check.detail += f"; {len(stale)} of {len(models)} last checked more than {STALE_DAYS} days ago"
             check.worsen(WARN, "run agentfare prices --refresh to re-check them against the official pages (the only command that uses the network), "

@@ -14,7 +14,7 @@ import typer
 
 from ..config import day_of, fmt_iso, now_utc
 from ..money import to_cents, usd_to_ucents
-from ..pricing import PRICE_FIELDS, ModelPrice, PriceTable, builtin_path, dump_pricing
+from ..pricing import PRICE_FIELDS, ModelPrice, PriceTable, builtin_path, dump_pricing, missing_builtin_models
 from ..safeio import make_private_dirs, write_text_atomic
 from ..state import AppState
 from ..textsafe import clean_text
@@ -231,6 +231,23 @@ def _model_json(table: PriceTable, p: ModelPrice) -> dict[str, Any]:
     }
 
 
+def _print_missing_builtin_note(st: AppState, table: PriceTable) -> None:
+    """Tell the user in plain text when an override file omits models that the built-in table covers."""
+    missing = missing_builtin_models(table)
+    if not missing:
+        return
+    shown = ", ".join(missing[:3])
+    more = f" and {len(missing) - 3} more" if len(missing) > 3 else ""
+    plural = "s" if len(missing) != 1 else ""
+    _say(st)
+    _say(
+        st,
+        f"note: {table.path} is missing {len(missing)} built-in model{plural} ({shown}{more}); "
+        "run agentfare doctor for details, or delete the override file to use the built-in table.",
+        "yellow",
+        wrap=True,
+    )
+
 def _list_prices(st: AppState, table: PriceTable, unverified: bool, as_json: bool) -> None:
     models = _select(table, unverified)
     warnings = _warnings(table, models)
@@ -252,6 +269,8 @@ def _list_prices(st: AppState, table: PriceTable, unverified: bool, as_json: boo
     if not warnings:
         _say(st)
         _say(st, "every model in the table has a verified price.")
+    if not unverified:
+        _print_missing_builtin_note(st, table)
 
 
 # ---- --refresh ------------------------------------------------------------------------------------
@@ -394,6 +413,7 @@ def _print_refresh(
         where = f"in {path}" if path.exists() else f"in {path} (it does not exist yet: --write creates it from the built-in table)"
         _say(st, f"prices are never edited automatically: correct them by hand {where}.", wrap=True)
     _print_warnings(st, _warnings(table, [table.models[m] for m in result.checks]))
+    _print_missing_builtin_note(st, table)
 
 
 def register(app: typer.Typer) -> None:

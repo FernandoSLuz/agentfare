@@ -167,6 +167,22 @@ def test_override_file_is_named_in_the_header(home: Path) -> None:
     assert "m-1" in out.stdout and "gpt-6.1-sol" not in out.stdout
 
 
+def test_override_missing_builtin_models_prints_a_note_in_text_only(home: Path) -> None:
+    packaged = load_pricing(path=builtin_path())
+    write_table(home / "pricing.yaml", {"m-1": entry("https://example.com/p")})
+    out = run(home)
+    flat_out = flat(out.stdout)
+    assert out.exit_code == 0
+    assert "note:" in flat_out and f"missing {len(packaged.models)} built-in model" in flat_out
+    assert "agentfare doctor" in flat_out
+    assert "gpt-6.1-sol" not in out.stdout
+    assert "warning:" not in out.stdout
+    as_json = run(home, "--json")
+    assert as_json.exit_code == 0 and as_json.stderr == ""
+    assert list(json.loads(as_json.stdout)) == ["pricing", "unit", "models", "warnings"]
+    assert "note:" not in run(home, "--unverified").stdout
+
+
 def test_unverified_models_get_a_warning_block_naming_them(home: Path) -> None:
     write_table(
         home / "pricing.yaml",
