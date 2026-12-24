@@ -90,7 +90,7 @@ cp "$table" ~/.agentfare/pricing.yaml
 agentfare prices    # names the file in use on its first line
 ```
 
-A copy does not follow later releases, so compare it with the built-in table after an upgrade or delete it to go back to the packaged prices. Give every model `input`, `cached_input` and `output`, each a number or the word `unverified`. A model without an `input` or `output` price is left out of the dollar totals, and a missing `cached_input`, `cache_write` or `cache_write_1h` is billed at the input price (1-hour writes at the 5-minute write price first). [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) shows a full example.
+A copy does not follow later releases, so compare it with the built-in table after an upgrade or delete it to go back to the packaged prices. Both `agentfare prices` and `agentfare doctor` report when the built-in table contains models missing from your override file. Give every model `input`, `cached_input` and `output`, each a number or the word `unverified`. A model without an `input` or `output` price is left out of the dollar totals, and a missing `cached_input`, `cache_write` or `cache_write_1h` is billed at the input price (1-hour writes at the 5-minute write price first). [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) shows a full example.
 
 ### Local and self-hosted models
 

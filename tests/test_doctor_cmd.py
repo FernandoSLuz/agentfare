@@ -666,6 +666,19 @@ class TestPriceTable:
         (data_dir / "pricing.yaml").write_text(dump_pricing(PriceTable(models=models, aliases={})))
         _, found = checks(home=data_dir, env={"AGENTFARE_NOW": NOW})
         assert found["price_table"]["status"] == "warn" and first in found["price_table"]["detail"] and "no check date" in found["price_table"]["detail"]
+    def test_an_override_missing_builtin_models_is_a_warning(self, data_dir: Path) -> None:
+        table = load_pricing(path=builtin_path())
+        kept = sorted(table.models)[0]
+        data_dir.mkdir()
+        (data_dir / "pricing.yaml").write_text(dump_pricing(PriceTable(models={kept: table.models[kept]}, aliases={})))
+        _, found = checks(home=data_dir, env={"AGENTFARE_NOW": NOW})
+        check = found["price_table"]
+        expected = len(table.models) - 1
+        assert check["status"] == "warn"
+        assert len(check["data"]["missing_builtin"]) == expected
+        assert f"missing {expected} built-in" in check["detail"]
+        assert check["fix"] and "pricing.yaml" in check["fix"]
+
 
     def test_a_broken_price_file_is_a_failure(self, data_dir: Path) -> None:
         data_dir.mkdir()

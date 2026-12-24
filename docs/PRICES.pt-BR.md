@@ -90,7 +90,7 @@ cp "$table" ~/.agentfare/pricing.yaml
 agentfare prices    # names the file in use on its first line
 ```
 
-Uma cópia não acompanha as versões seguintes, então compare-a com a tabela embutida depois de uma atualização ou apague-a para voltar aos preços do pacote. Dê a todo modelo `input`, `cached_input` e `output`, cada um um número ou a palavra `unverified`. Um modelo sem preço de `input` ou de `output` fica fora dos totais em dólar, e um `cached_input`, `cache_write` ou `cache_write_1h` ausente é cobrado ao preço de entrada (as escritas de 1 hora, primeiro ao preço de escrita de 5 minutos). O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) mostra um exemplo completo.
+Uma cópia não acompanha as versões seguintes, então compare-a com a tabela embutida depois de uma atualização ou apague-a para voltar aos preços do pacote. Tanto `agentfare prices` quanto `agentfare doctor` avisam quando a tabela embutida tem modelos ausentes no arquivo de substituição. Dê a todo modelo `input`, `cached_input` e `output`, cada um um número ou a palavra `unverified`. Um modelo sem preço de `input` ou de `output` fica fora dos totais em dólar, e um `cached_input`, `cache_write` ou `cache_write_1h` ausente é cobrado ao preço de entrada (as escritas de 1 hora, primeiro ao preço de escrita de 5 minutos). O [docs/PRICING-SOURCES.md](PRICING-SOURCES.md#overriding-or-adding-prices) mostra um exemplo completo.
 
 ### Modelos locais e hospedados por você
 

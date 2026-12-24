@@ -395,6 +395,13 @@ def load_pricing(cfg: Config | None = None, path: Path | None = None) -> PriceTa
     return parse_pricing(doc, target)
 
 
+def missing_builtin_models(table: PriceTable, builtin: PriceTable | None = None) -> list[str]:
+    """Canonical models present in the packaged table that an override table does not cover."""
+    if table.path is None or table.path == builtin_path():
+        return []
+    packaged = builtin if builtin is not None else load_pricing(path=builtin_path())
+    return sorted(m for m in packaged.models if table.resolve(m) is None)
+
 # ---- writing --------------------------------------------------------------------------
 def _fmt(d: Decimal | None, unverified: bool) -> str | None:
     if unverified:

@@ -20,6 +20,7 @@ from agentfare.pricing import (
     builtin_path,
     dump_pricing,
     load_pricing,
+    missing_builtin_models,
     parse_pricing,
 )
 
@@ -785,3 +786,24 @@ class TestCollisions:
     def test_an_alias_beats_the_date_stripped_model(self) -> None:
         t = parse_pricing({"models": {"m": {"input": 1, "output": 1}, "n": {"input": 2, "output": 2}}, "aliases": {"m-20260101": "n"}})
         assert t.resolve("m-20260101") == "n" and t.resolve("m-20260202") == "m"
+
+
+class TestMissingBuiltinModels:
+    def test_builtin_table_has_no_missing_models(self) -> None:
+        table = load_pricing(path=builtin_path())
+        assert missing_builtin_models(table) == []
+
+    def test_override_reports_canonical_models_missing_from_it(self, tmp_path: Path) -> None:
+        packaged = load_pricing(path=builtin_path())
+        first, second, *rest = sorted(packaged.models)
+        override = tmp_path / "pricing.yaml"
+        override.write_text(dump_pricing(PriceTable(models={first: packaged.models[first]}, aliases={second: first})), encoding="utf-8")
+        loaded = load_pricing(path=override)
+        assert missing_builtin_models(loaded, packaged) == rest
+
+    def test_complete_override_reports_nothing_missing(self, tmp_path: Path) -> None:
+        packaged = load_pricing(path=builtin_path())
+        override = tmp_path / "pricing.yaml"
+        override.write_text(dump_pricing(packaged), encoding="utf-8")
+        loaded = load_pricing(path=override)
+        assert missing_builtin_models(loaded, packaged) == []
