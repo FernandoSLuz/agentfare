@@ -283,3 +283,16 @@ def test_every_markdown_file_here_ends_with_a_newline_and_has_no_trailing_spaces
         body = text(path)
         assert body.endswith("\n") and not body.endswith("\n\n"), path.name
         assert not [n for n, line in enumerate(body.split("\n"), 1) if line != line.rstrip()], f"{path.name} has spaces at the end of a line"
+
+
+def test_limitations_state_windows_status_and_current_gaps() -> None:
+    en = text(ROOT / "docs/LIMITATIONS.md")
+    pt = text(ROOT / "docs/LIMITATIONS.pt-BR.md")
+    assert "Windows is not a target." in en
+    assert "O Windows não é um alvo." in pt
+    for doc in (en, pt):
+        assert "5aa2e29" in doc
+        assert "tzdata" in doc
+        assert "os.geteuid" in doc and "termios" in doc
+    assert "real Windows agent logs have not been tested" in en
+    assert "logs reais de agentes no Windows" in pt
