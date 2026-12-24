@@ -233,7 +233,8 @@ def build_week_report(
     first_day, last_day = week_bounds(label, tz)
     sessions = _week_sessions(cfg, store, label)
     rows = priced_rows(sessions, table, tz)
-    advice = advise_sessions(sessions, cfg, table, store.whole_usage(s.key for s in sessions if s.clipped))  # tiers are whole-session, as in `advise`
+    clipped = [s.key for s in sessions if s.clipped]
+    advice = advise_sessions(sessions, cfg, table, store.whole_usage(clipped), store.whole_slots(clipped))  # tiers are whole-session, as in `advise`
     labels = _project_labels(rows, show_projects)
     grand = (group_rows(rows, lambda r: "") or [Group(key="")])[0]
     by_day = {g.key: _slice(g) for g in group_rows(rows, lambda r: r.day)}

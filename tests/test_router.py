@@ -406,7 +406,8 @@ class TestWholeSessionDecision:
 
     def view(self, store: Store, cfg: Config, table: PriceTable, since: str | None = None, until: str | None = None) -> list[Advice]:
         sessions = store.sessions(since=since, until=until)
-        return advise_sessions(sessions, cfg, table, store.whole_usage(s.key for s in sessions if s.clipped))
+        clipped = [s.key for s in sessions if s.clipped]
+        return advise_sessions(sessions, cfg, table, store.whole_usage(clipped), store.whole_slots(clipped))
 
     def test_a_slice_is_named_after_the_model_it_used_inside_the_period_not_after_the_rest_of_the_session(
         self, cfg: Config, table: PriceTable, store: Store, make_record: Make
@@ -499,7 +500,8 @@ class TestPricesThatChanged:
 
     def view(self, store: Store, cfg: Config, table: PriceTable, since: str | None = None, until: str | None = None) -> list[Advice]:
         sessions = store.sessions(since=since, until=until)
-        return advise_sessions(sessions, cfg, table, store.whole_usage(s.key for s in sessions if s.clipped))
+        clipped = [s.key for s in sessions if s.clipped]
+        return advise_sessions(sessions, cfg, table, store.whole_usage(clipped), store.whole_slots(clipped))
 
     def test_what_was_spent_and_what_the_advised_model_would_cost_use_the_prices_of_each_slot(self, cfg: Config, changed: PriceTable, stored: Stored) -> None:
         s = spread(stored, {(LAST_OLD, "big"): MILLION_OUT, (FIRST_NEW, "big"): MILLION_OUT})
@@ -592,6 +594,44 @@ class TestPricesThatChanged:
         got = pick(run_cfg, changed, force_model="big", store=store)
         assert (got.history_sessions, got.est_ucents, got.baseline_model, got.baseline_ucents) == (5, usd("50"), "big", usd("50"))
 
+
+    def test_a_session_crossing_a_price_increase_is_kept_when_slot_savings_are_not_positive(
+        self, make_config: MakeConfig, make_table: Callable[..., PriceTable], stored: Stored
+    ) -> None:
+        """``a`` is $20/M all along; ``b`` was $10/M before 2026-10-07 and $50/M after. At the start slot ``a`` is 2x ``b``,
+        but across the two slots ``a`` costs $40 and ``b`` costs $60, so switching would lose $20."""
+        table = make_table({"a": {"input": 1, "output": 20}, "b": {"input": 1, "output": 50, "before": [{"until": "2026-10-07", "input": 1, "output": 10}]}})
+        cfg = make_config(timezone="UTC", router={**ROUTER, "recommend": {"light": "b", "medium": "b", "heavy": "b"}})
+        s = spread(stored, {(LAST_OLD, "a"): MILLION_OUT, (FIRST_NEW, "a"): MILLION_OUT}, started_at="2026-10-06T23:40:00Z")
+        a = only(advise_sessions([s], cfg, table))
+        assert (a.switch, a.note, a.actual_ucents, a.recommended_ucents, a.saved_ucents) == (False, "already cheaper than b", usd("40"), None, 0)
+        assert all(x.actual_ucents == x.recommended_ucents for x in a.spend)
+
+    def test_a_session_crossing_a_price_increase_that_breaks_even_slot_by_slot_is_kept(
+        self, make_config: MakeConfig, make_table: Callable[..., PriceTable], stored: Stored
+    ) -> None:
+        """``a`` costs $20/M ($40 total); ``b`` was $10/M before and $30/M after ($40 total): zero net saving."""
+        table = make_table({"a": {"input": 1, "output": 20}, "b": {"input": 1, "output": 30, "before": [{"until": "2026-10-07", "input": 1, "output": 10}]}})
+        cfg = make_config(timezone="UTC", router={**ROUTER, "recommend": {"light": "b", "medium": "b", "heavy": "b"}})
+        s = spread(stored, {(LAST_OLD, "a"): MILLION_OUT, (FIRST_NEW, "a"): MILLION_OUT}, started_at="2026-10-06T23:40:00Z")
+        a = only(advise_sessions([s], cfg, table))
+        assert (a.switch, a.note, a.saved_ucents) == (False, "already cheaper than b", 0)
+
+    def test_clipped_views_agree_with_all_time_when_slot_savings_are_not_positive(
+        self, make_config: MakeConfig, make_table: Callable[..., PriceTable], store: Store, make_record: Make
+    ) -> None:
+        table = make_table({"a": {"input": 1, "output": 20}, "b": {"input": 1, "output": 50, "before": [{"until": "2026-10-07", "input": 1, "output": 10}]}})
+        cfg = make_config(timezone="UTC", router={**ROUTER, "recommend": {"light": "b", "medium": "b", "heavy": "b"}})
+        slots = {(LAST_OLD, "a"): MILLION_OUT, (FIRST_NEW, "a"): MILLION_OUT}
+        store.upsert_session(make_record("span", started_at="2026-10-06T23:40:00Z", usage={"a": MILLION_OUT + MILLION_OUT}, slots=slots, active_seconds=0))
+        whole = only(self.view(store, cfg, table))
+        part1 = only(self.view(store, cfg, table, until=FIRST_NEW))
+        part2 = only(self.view(store, cfg, table, since=FIRST_NEW))
+        for row, expected_actual in ((whole, usd("40")), (part1, usd("20")), (part2, usd("20"))):
+            assert (row.switch, row.note, row.actual_ucents, row.recommended_ucents, row.saved_ucents) == (
+                False, "already cheaper than b", expected_actual, None, 0
+            )
+            assert all(x.actual_ucents == x.recommended_ucents for x in row.spend)
 
 class TestSavingRatio:
     """A switch is advised only when it is at least ``min_saving_ratio`` times cheaper, in integer arithmetic."""

@@ -253,7 +253,8 @@ def register(app: typer.Typer) -> None:
             store = st.store()
             sessions = store.sessions(agent=filters.agent, project=filters.project, since=period.since, until=period.until)
             min_cost = min_cost_ucents(st.cfg)
-            advice = advise_sessions(sessions, st.cfg, st.table, store.whole_usage(s.key for s in sessions if s.clipped))
+            clipped = [s.key for s in sessions if s.clipped]
+            advice = advise_sessions(sessions, st.cfg, st.table, store.whole_usage(clipped), store.whole_slots(clipped))
             view = View.build(advice, min_cost, show_all, limit)
             report = build_report(st, filters, advice, view, min_cost, "utf-8" if as_json else st.out.encoding)
             if as_json:

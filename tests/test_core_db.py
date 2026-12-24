@@ -411,6 +411,7 @@ class TestDamagedDatabase:
         "sessions with filters": lambda s, rec: s.sessions(agent="claude", project="p", since="2026-09-01T00:00:00Z", until="2026-10-01T00:00:00Z"),
         "iter_sessions": lambda s, rec: list(s.iter_sessions()),
         "whole_usage": lambda s, rec: s.whole_usage(["claude:a"]),
+        "whole_slots": lambda s, rec: s.whole_slots(["claude:a"]),
         "count": lambda s, rec: s.count(),
         "file_signature": lambda s, rec: s.file_signature("/logs/1"),
         "mark_file": lambda s, rec: s.mark_file("/logs/new", "claude", "sig", 1),
@@ -947,6 +948,29 @@ class TestWholeUsage:
         whole = store.whole_usage(keys + keys[:3])
         assert len(whole) == 1234 and all(whole[f"claude:s{i}"] == {"m": Usage(input=i)} for i in range(1234))
 
+
+class TestWholeSlots:
+    def test_it_returns_every_slot_and_model_of_the_session_however_the_range_clipped_it(self, store: Store, make_record: Make) -> None:
+        rec = TestSlots().spanning(make_record)
+        store.upsert_session(rec)
+        store.upsert_session(make_record("plain", started_at="2026-09-30T10:05:00Z", usage={"m1": Usage(input=5)}))
+        [clipped] = store.sessions(since="2026-10-01T00:00:00Z", until="2026-10-02T00:00:00Z")
+        got = store.whole_slots([clipped.key, "claude:plain", "claude:nope"])
+        assert got == {
+            "claude:span": rec.slots,
+            "claude:plain": {("2026-09-30T10:00:00Z", "m1"): Usage(input=5)},
+            "claude:nope": {},
+        }
+        assert store.whole_slots([]) == {}
+
+    def test_many_keys_and_repeated_keys(self, store: Store, make_record: Make) -> None:
+        keys = []
+        for i in range(1234):
+            store.upsert_session(make_record(f"s{i}", started_at="2026-09-30T10:00:00Z", usage={"m": Usage(input=i)}))
+            keys.append(f"claude:s{i}")
+        got = store.whole_slots(keys + keys[:3])
+        assert len(got) == 1234
+        assert all(got[f"claude:s{i}"] == {("2026-09-30T10:00:00Z", "m"): Usage(input=i)} for i in range(1234))
 
 class TestSpeed:
     def test_a_realistic_database_loads_well_under_a_second(self, store: Store, make_record: Make) -> None:
