@@ -31,7 +31,7 @@ AgentFare's numbers are estimates. Read this list before you act on one.
 ## Platforms and project status
 
 * The Gemini CLI parser is verified against the CLI's source and its session recorder, not against real conversations.
-* The author has only used AgentFare on Linux. CI runs the test suite on Ubuntu and macOS, and macOS has not been tried by hand. Windows is not a target.
+* The author has only used AgentFare on Linux. CI runs the test suite on Ubuntu and macOS, and macOS has not been tried by hand. Windows is not a target. Commit `5aa2e29` added cross-OS fallbacks for POSIX file flags (`O_NOFOLLOW`, `O_NONBLOCK`, `fchmod`), signals (`SIGQUIT`, `SIGHUP`), `/dev/tty`, read-only SQLite URIs and executable extensions, but Windows is not in the CI matrix, `tzdata` is not declared in `pyproject.toml` (named IANA time zones need `tzdata` installed on Windows), the test suite still relies on POSIX-only checks (`os.geteuid`, `termios`, `os.mkfifo`, `socket.sendmsg`, `0600`/`0700` modes), and real Windows agent logs have not been tested.
 * AgentFare is not on PyPI yet. Install it from GitHub, a wheel or a clone.
 * The version is 0.2.0 and the project is alpha. The database schema is versioned and upgraded in place, the price table is dated per row, and the `--json` keys are what scripts should read.
 
