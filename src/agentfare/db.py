@@ -421,6 +421,23 @@ class Store:
         return whole
 
     @_damage_is_a_store_error
+    def whole_slots(self, keys: Iterable[str]) -> dict[str, dict[tuple[str, str], Usage]]:
+        """Each session's tokens per ``(slot, model)`` over its whole life, whatever range ``sessions`` was clipped to.
+
+        Every key asked for is in the answer; a session that has no usage (or does not exist) maps to ``{}``."""
+        wanted = list(dict.fromkeys(keys))
+        whole: dict[str, dict[tuple[str, str], Usage]] = {key: {} for key in wanted}
+        for start in range(0, len(wanted), _KEYS_PER_QUERY):
+            chunk = wanted[start : start + _KEYS_PER_QUERY]
+            for key, model, slot, *tokens in self.conn.execute(
+                "SELECT key, model, slot, input, cache_read, cache_write, output, cache_write_1h"
+                f" FROM session_usage WHERE key IN ({','.join('?' * len(chunk))})",
+                chunk,
+            ):
+                whole[key][(slot, model)] = Usage(*tokens)
+        return whole
+
+    @_damage_is_a_store_error
     def reread_pending(self) -> bool:
         """True while an ingest would still change what the database says: some stored session comes from a log file that no
         ingest has read since the upgrade of the database (``ingested_files`` is emptied by it), so its money still sits at

@@ -311,6 +311,7 @@ def _advise(
     recommend: dict[str, str | None],
     min_ratio: tuple[int, int],
     whole: Mapping[str, Usage] | None = None,
+    whole_slots: Mapping[tuple[str, str], Usage] | None = None,
 ) -> Advice:
     by_slot, complete = _actual_by_slot(s, table)
     actual = sum(by_slot.values())
@@ -333,6 +334,27 @@ def _advise(
         return keep(note)
     price = table.priced(target)
     assert price is not None  # _verdict checked it
+    # A session that crosses a price increase of the recommended model can pass the start-day check and still lose money
+    # slot by slot: only advise a switch when the net saving over the whole session's slots is strictly positive.
+    if not s.clipped:
+        check_slots: Mapping[tuple[str, str], Usage] | None = s.effective_slots()
+    elif whole_slots and all(table.priced(m) for _, m in whole_slots):
+        check_slots = whole_slots
+    elif whole is None:
+        check_slots = s.effective_slots()
+    else:
+        check_slots = None
+    if check_slots is not None:
+        check_actual = 0
+        check_tokens: dict[str, Usage] = {}
+        for (slot, used_model), usage in check_slots.items():
+            used_price = table.priced(used_model)
+            assert used_price is not None
+            check_actual += usage_cost_ucents(usage, used_price.at(slot))
+            check_tokens[slot] = check_tokens.get(slot, Usage()) + usage
+        check_cheaper = sum(usage_cost_ucents(usage, price.at(slot)) for slot, usage in check_tokens.items())
+        if check_cheaper >= check_actual:
+            return keep(f"already cheaper than {target}")
     tokens: dict[str, Usage] = {}  # the slot's tokens of every model together: one price, one rounding per slot
     for (slot, _), usage in s.effective_slots().items():
         tokens[slot] = tokens.get(slot, Usage()) + usage
@@ -343,23 +365,29 @@ def _advise(
 
 
 def advise_sessions(
-    sessions: Iterable[StoredSession], cfg: Config, table: PriceTable, whole_usage: Mapping[str, dict[str, Usage]] | None = None,
+    sessions: Iterable[StoredSession],
+    cfg: Config,
+    table: PriceTable,
+    whole_usage: Mapping[str, dict[str, Usage]] | None = None,
+    whole_slots: Mapping[str, Mapping[tuple[str, str], Usage]] | None = None,
 ) -> list[Advice]:
     """One :class:`Advice` per session, for what each spent inside the period it was queried for (``StoredSession.usage`` is
     clipped to it).
 
     The five signals describe the whole session, so that its tier does not depend on the period asked for: the counters
     are whole-session already, and ``whole_usage`` (session key -> tokens per model, ``Store.whole_usage``) gives the
-    tokens of a clipped session. The same tokens decide whether and where to switch (the recommended model and the
-    ``min_saving_ratio`` gate), and only then are the actual and the recommended cost split by slot and clipped to the period.
-    A session missing from ``whole_usage`` is decided on its own ``usage``."""
+    tokens of a clipped session. ``whole_slots`` (session key -> tokens per ``(slot, model)``, ``Store.whole_slots``) lets
+    the switch check confirm net positive slot-by-slot savings when a session crosses a price change. Only then are the
+    actual and the recommended cost split by slot and clipped to the period. A session missing from ``whole_usage`` is
+    decided on its own ``usage``."""
     limits, cuts = _signal_limits(cfg), _tier_cuts(cfg, "router.tiers")
     recommend, min_ratio = _recommendations(cfg), saving_ratio(cfg)
     whole = whole_usage or {}
+    all_slots = whole_slots or {}
     return [
         _advise(
             s, _score(s, limits, cuts, sum(whole[s.key].values(), Usage()) if s.key in whole else None), table, recommend, min_ratio,
-            whole.get(s.key),
+            whole.get(s.key), all_slots.get(s.key),
         )
         for s in sessions
     ]
