@@ -134,8 +134,9 @@ class TestDetectionHelpers:
     def test_scan_counts_the_files_the_parsers_would_read_and_reads_none(self, tmp_path: Path) -> None:
         cfg = Config.load(FIXTURE_CONFIG, tmp_path / "home")
         scans = {s.agent: s for s in setup_checks.scan_agents(cfg)}
-        assert {a: s.files for a, s in scans.items()} == {"claude": 1, "codex": 1, "gemini": 1}
-        for scan in scans.values():
+        assert {a: s.files for a, s in scans.items()} == {"claude": 1, "codex": 1, "gemini": 1, "pi": 0}
+        for agent in ("claude", "codex", "gemini"):
+            scan = scans[agent]
             assert scan.found and not scan.truncated and scan.size > 0
             assert scan.roots[0].exists and scan.roots[0].readable and scan.roots[0].error == ""
         claude = FIXTURES / "claude" / "projects" / "-home-dev-acme-shop" / "2c9f6d1e-7a4b-4e35-9b0d-58f3a1c7e402.jsonl"
@@ -273,8 +274,9 @@ class TestDryRun:
         data = json.loads(result.stdout)
         assert list(data) == ["dry_run", "data_dir", "config", "agents", "ingest", "result", "next_steps"]
         assert data["dry_run"] is True and data["ingest"] is None and data["result"] is None
-        assert [a["agent"] for a in data["agents"]] == ["claude", "codex", "gemini"]
-        assert [a["files"] for a in data["agents"]] == [1, 1, 1] and all(a["found"] for a in data["agents"])
+        assert [a["agent"] for a in data["agents"]] == ["claude", "codex", "gemini", "pi"]
+        assert [a["files"] for a in data["agents"]] == [1, 1, 1, 0]
+        assert [a["found"] for a in data["agents"]] == [True, True, True, False]
         assert data["data_dir"] == {"path": str(data_dir), "exists": False, "created": False}
         assert data["config"]["written"] is False and data["config"]["in_use"] is True
         assert not data_dir.exists()
@@ -471,7 +473,7 @@ class TestNothingFound:
         data = json.loads(self.run_empty(tmp_path, data_dir, "--json").stdout)
         assert data["result"]["sessions"] == 0 and data["result"]["biggest"] is None and data["result"]["by_agent"] == {}
         assert data["result"]["spend"] == {"cents": 0, "ucents": 0}
-        assert [a["found"] for a in data["agents"]] == [False, False, False]
+        assert [a["found"] for a in data["agents"]] == [False, False, False, False]
         assert data["next_steps"][0]["command"] == "agentfare doctor"
 
     def test_it_offers_the_demo(self, tmp_path: Path, data_dir: Path) -> None:

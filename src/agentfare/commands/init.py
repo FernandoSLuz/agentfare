@@ -30,7 +30,7 @@ from .ingest import build_report
 HELP = """Set AgentFare up in about a minute: find your agent logs, read them once, and show what you spent.
 
 Only metadata and token counts are stored, never prompts, replies or file contents. init looks at the log folders of Claude \
-Code, Codex CLI and Gemini CLI (following CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME and any sources in your config), \
+Code, Codex CLI, Gemini CLI and Pi (following CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME, PI_CODING_AGENT_DIR and any sources in your config), \
 creates the data directory (private to you), reads the logs into the local database and prints the total, the biggest \
 saving advise sees and what to run next. A config file is written only with --write-config: AgentFare works without one. \
 It is safe to run again: only new or changed logs are read, and an existing config file is never overwritten."""
@@ -72,7 +72,7 @@ def _run_agent(scans: list[AgentScan]) -> str:
     """The agent the ``run`` example uses: the first one with logs, else the first one whose command is on PATH, else Claude Code."""
     for wanted in (lambda s: s.found, lambda s: s.cli_path):
         for scan in scans:
-            if wanted(scan):
+            if scan.agent in RUN_EXAMPLES and wanted(scan):
                 return scan.agent
     return "claude"
 

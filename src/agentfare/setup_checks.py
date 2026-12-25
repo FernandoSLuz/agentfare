@@ -23,7 +23,7 @@ from .parsers import get_parser
 from .parsers.base import readable_here
 from .textsafe import clean_text
 
-AGENT_LABELS = {"claude": "Claude Code", "codex": "Codex CLI", "gemini": "Gemini CLI"}
+AGENT_LABELS = {"claude": "Claude Code", "codex": "Codex CLI", "gemini": "Gemini CLI", "pi": "Pi"}
 RELOCATION_VARIABLES = {agent: variable for agent, (variable, _) in _RELOCATION.items()}
 SCAN_FILE_CAP = 100_000  # a folder with more session files than this is counted up to it, and said to hold more
 SCAN_SECONDS = 5.0  # and so is one that takes longer than this to walk

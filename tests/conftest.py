@@ -38,7 +38,7 @@ def isolated_machine(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pyte
     monkeypatch.setenv("AGENTFARE_HOME", str(tmp_path_factory.mktemp("agentfare-home")))
     monkeypatch.delenv("AGENTFARE_CONFIG", raising=False)
     monkeypatch.delenv("AGENTFARE_NOW", raising=False)
-    for variable in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "GEMINI_CLI_HOME"):  # where the agents were told to keep their logs: not here
+    for variable in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "GEMINI_CLI_HOME", "PI_CODING_AGENT_DIR"):  # where the agents were told to keep their logs: not here
         monkeypatch.delenv(variable, raising=False)
 
 

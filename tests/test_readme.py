@@ -238,7 +238,7 @@ CONFIG_TEXT = {
     "idle_gap_minutes": "A pause longer than this does not count as active session time. Changing it re-reads the logs automatically.",
     "database": "The SQLite file. The default follows `AGENTFARE_HOME` and `--home`.",
     "pricing_file": "Price table override. `null` means `~/.agentfare/pricing.yaml` when it exists, otherwise the built-in table. A path that does not exist is an error.",
-    "sources": "Directories scanned recursively for each agent's session logs. The second Codex directory holds threads archived in the app. An agent left at its default follows `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `GEMINI_CLI_HOME`.",
+    "sources": "Directories scanned recursively for each agent's session logs. The second Codex directory holds threads archived in the app. An agent left at its default follows `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME` and `PI_CODING_AGENT_DIR`.",
     "router.signals.input_tokens": "Points for the total input tokens of a session (see the signals table above).",
     "router.signals.tool_calls": "Points for the number of tool calls.",
     "router.signals.files_touched": "Points for the number of distinct files written or edited.",

@@ -7,7 +7,7 @@ the documented file and the real defaults cannot drift apart.
 Environment:
   AGENTFARE_HOME  data directory (default ``~/.agentfare``)
   AGENTFARE_NOW   freeze "now" (ISO-8601) for deterministic demos and tests
-  CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME  where the agents keep their logs, used for every agent
+  CLAUDE_CONFIG_DIR, CODEX_HOME, GEMINI_CLI_HOME, PI_CODING_AGENT_DIR  where the agents keep their logs, used for every agent
                   whose ``sources`` entry is left at its default
 """
 
@@ -51,6 +51,7 @@ sources:
   claude: [~/.claude/projects]
   codex: [~/.codex/sessions, ~/.codex/archived_sessions]  # the archive holds threads archived in the app
   gemini: [~/.gemini/tmp]
+  pi: [~/.pi/agent/sessions]
 
 # --- The router (docs/ROUTING.md, "How the router decides") --------------------------
 router:
@@ -273,6 +274,7 @@ _RELOCATION = {
     "claude": ("CLAUDE_CONFIG_DIR", ("projects",)),
     "codex": ("CODEX_HOME", ("sessions", "archived_sessions")),
     "gemini": ("GEMINI_CLI_HOME", (".gemini/tmp",)),
+    "pi": ("PI_CODING_AGENT_DIR", ("sessions",)),
 }
 
 

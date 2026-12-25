@@ -54,7 +54,7 @@ class Usage:
         return self.total == 0
 
 
-AGENTS = ("claude", "codex", "gemini")
+AGENTS = ("claude", "codex", "gemini", "pi")
 
 SLOT_MINUTES = 15  # every real UTC offset is a multiple of 15 minutes, so a slot maps to exactly one local day
 

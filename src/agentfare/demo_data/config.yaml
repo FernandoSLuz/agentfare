@@ -5,3 +5,4 @@ sources:
   claude: [claude/projects]
   codex: [codex/sessions]
   gemini: [gemini/tmp]
+  pi: []
