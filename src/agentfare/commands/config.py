@@ -8,6 +8,7 @@ import typer
 from rich.markup import escape
 
 from ..config import DEFAULT_CONFIG_YAML, Config
+from ..models import AGENTS
 from ..render import clean_errors, clean_text
 
 
@@ -44,6 +45,6 @@ def register(app: typer.Typer) -> None:
             else:
                 pricing = "built-in table"
             st.out.print(f"pricing     : {pricing}", soft_wrap=True)
-            for agent in ("claude", "codex", "gemini"):
+            for agent in AGENTS:
                 for p in cfg.sources(agent):
                     st.out.print(f"{agent:<11} : {shown(p)}{'' if p.exists() else '  [red](missing)[/red]'}", soft_wrap=True)

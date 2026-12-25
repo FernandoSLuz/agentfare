@@ -205,9 +205,10 @@ class TestFiles:
 
     def test_the_config_has_relative_sources_and_utc(self) -> None:
         config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
-        assert config == {"timezone": "UTC", "sources": {"claude": ["claude/projects"], "codex": ["codex/sessions"], "gemini": ["gemini/tmp"]}}
+        assert config == {"timezone": "UTC", "sources": {"claude": ["claude/projects"], "codex": ["codex/sessions"], "gemini": ["gemini/tmp"], "pi": []}}
         for agent, roots in config["sources"].items():
-            assert (DATA / roots[0]).is_dir(), agent
+            if roots:
+                assert (DATA / roots[0]).is_dir(), agent
 
     def test_the_layout_is_that_of_each_agent(self) -> None:
         claude = [p for p in (DATA / "claude/projects").rglob("*.jsonl") if "subagents" not in p.parts]
@@ -226,7 +227,7 @@ class TestIngest:
         assert ingested["duplicate_sessions"] == 0
         assert ingested["files_seen"] == ingested["files_parsed"] == DOC["sessions"]
         assert ingested["sessions_stored"] == ingested["database"]["sessions"] == DOC["sessions"] == len(PLANS)
-        assert ingested["by_agent"] == DOC["by_agent"]
+        assert ingested["by_agent"] == {**DOC["by_agent"], "pi": 0}
 
     def test_every_session_comes_out_as_the_table_says(self, home: Path, ingested: dict[str, Any]) -> None:
         db = sqlite3.connect(home / "agentfare.db")

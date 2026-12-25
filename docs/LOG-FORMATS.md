@@ -225,6 +225,15 @@ The model is `message.model`. The CLI records none for a reply with no text, tho
 | The time of a response | The last record of its `message.id` | The record that billed it (`token_usage_record` or `token_count`) | The message's own `timestamp` |
 | Costs the log does not show | Unlogged calls, web search requests | Compaction is only partly in the running totals (billed from usage records) | Calls outside the chat |
 
+## Pi
+
+Sessions live under `~/.pi/agent/sessions/<encoded-cwd>/*.jsonl` (relocated with `PI_CODING_AGENT_DIR`, reading `<dir>/sessions`). Each line is a JSON object (format v3):
+
+- `session` supplies `id` and `cwd` (only the directory basename is stored as `project`).
+- `model_change` updates the fallback `modelId` when an assistant message omits `model`.
+- `message` with `role: "assistant"` maps `usage.input`, `usage.cacheRead`, `usage.cacheWrite`, `usage.cacheWrite1h` (default `0`), and `usage.output` (Pi already includes `usage.reasoning` inside `usage.output`, so `reasoning` is not added again). Repeated records sharing `id` keep the bucket-wise maximum, and zero-token aborted/error records are skipped.
+- `toolCall` blocks are deduplicated by `id`; `edit`, `write`, `multi_edit`, and `apply_patch` record distinct edited paths (count only). `toolResult` records with `isError: true` are deduplicated by `toolCallId`. Only metadata and counts are kept.
+
 ## Adding an agent
 
 An agent is one module in `src/agentfare/parsers/` that exposes a module-level `PARSER` with the `LogParser` shape from `parsers/base.py`:

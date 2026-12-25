@@ -35,8 +35,8 @@ FIXTURE_CONFIG = FIXTURES / "config.yaml"
 NOW = "2026-09-30T12:00:00Z"
 runner = CliRunner()
 IDS = [
-    "python", "package", "command", "config", "logs.claude", "logs.codex", "logs.gemini", "logs", "cli.claude", "cli.codex",
-    "cli.gemini", "data_dir", "database", "price_table", "price_models", "environment", "terminal", "network",
+    "python", "package", "command", "config", "logs.claude", "logs.codex", "logs.gemini", "logs.pi", "logs", "cli.claude", "cli.codex",
+    "cli.gemini", "cli.pi", "data_dir", "database", "price_table", "price_models", "environment", "terminal", "network",
 ]  # fmt: skip
 
 
@@ -173,7 +173,7 @@ class TestBrandNewMachine:
         assert found["data_dir"]["status"] == "ok" and "not created yet" in found["data_dir"]["detail"]
         assert found["database"]["status"] == "ok" and "does not exist yet" in found["database"]["detail"]
         assert found["logs"]["status"] == "warn" and "no session files" in found["logs"]["detail"]
-        assert all(found[f"logs.{a}"]["status"] == "ok" and "not used here" in found[f"logs.{a}"]["detail"] for a in ("claude", "codex", "gemini"))
+        assert all(found[f"logs.{a}"]["status"] == "ok" and "not used here" in found[f"logs.{a}"]["detail"] for a in ("claude", "codex", "gemini", "pi"))
 
     def test_the_fix_for_no_logs_names_the_two_ways_out(self, tmp_path: Path, data_dir: Path) -> None:
         _, found = checks(home=data_dir, config=None, env=clean_env(tmp_path))

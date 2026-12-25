@@ -65,7 +65,7 @@ def resumed(tmp_path: Path) -> Path:
         (tmp_path / name / "-proj").mkdir(parents=True)
         shutil.copy(log, tmp_path / name / "-proj" / log.name)
     config = tmp_path / "config.yaml"
-    config.write_text(yaml.safe_dump({"sources": {"claude": [str(tmp_path / "one"), str(tmp_path / "two")], "codex": [], "gemini": []},
+    config.write_text(yaml.safe_dump({"sources": {"claude": [str(tmp_path / "one"), str(tmp_path / "two")], "codex": [], "gemini": [], "pi": []},
                                       "timezone": "UTC"}))
     return config
 
@@ -85,7 +85,7 @@ def test_json_has_stable_keys_and_the_same_numbers(tmp_path: Path) -> None:
                             "files_unsupported"]  # additive: the new keys come last
     assert (report["files_seen"], report["files_parsed"], report["files_unchanged"]) == (3, 3, 0)
     assert (report["sessions_read"], report["sessions_stored"]) == (3, 3)
-    assert report["by_agent"] == {"claude": 1, "codex": 1, "gemini": 1}
+    assert report["by_agent"] == {"claude": 1, "codex": 1, "gemini": 1, "pi": 0}
     assert report["database"] == {"path": str(tmp_path / "agentfare.db"), "sessions": 3}
     assert report["missing_roots"] == report["errors"] == []
     assert (report["files_failed"], report["duplicate_sessions"], report["files_unsupported"]) == (0, 0, 0)
@@ -93,19 +93,19 @@ def test_json_has_stable_keys_and_the_same_numbers(tmp_path: Path) -> None:
     again = json.loads(ingest(tmp_path, "--json").stdout)
     assert list(again) == list(report)  # the keys do not depend on what happened
     assert (again["files_parsed"], again["files_unchanged"], again["sessions_read"], again["sessions_stored"]) == (0, 3, 0, 0)
-    assert again["by_agent"] == {"claude": 0, "codex": 0, "gemini": 0} and again["database"]["sessions"] == 3
+    assert again["by_agent"] == {"claude": 0, "codex": 0, "gemini": 0, "pi": 0} and again["database"]["sessions"] == 3
 
 
 def test_json_counts_records_and_distinct_sessions_apart(tmp_path: Path, resumed: Path) -> None:
     report = json.loads(ingest(tmp_path / "home", "--json", config=resumed).stdout)
     assert (report["sessions_read"], report["sessions_stored"], report["database"]["sessions"]) == (2, 1, 1)
-    assert report["by_agent"] == {"claude": 1, "codex": 0, "gemini": 0}
+    assert report["by_agent"] == {"claude": 1, "codex": 0, "gemini": 0, "pi": 0}
 
 
 def test_json_carries_the_problems_and_stdout_stays_json(tmp_path: Path) -> None:
     missing = tmp_path / "no-such-directory"
     config = tmp_path / "config.yaml"
-    config.write_text(yaml.safe_dump({"sources": {"claude": [str(missing)], "codex": [], "gemini": []}, "timezone": "UTC"}))
+    config.write_text(yaml.safe_dump({"sources": {"claude": [str(missing)], "codex": [], "gemini": [], "pi": []}, "timezone": "UTC"}))
     result = ingest(tmp_path / "home", "--json", config=config)
     assert json.loads(result.stdout)["missing_roots"] == [f"claude: {missing}"]
     assert f"not found (skipped): claude: {missing}" in lines(result.stderr)  # still said where a person sees it
@@ -140,7 +140,7 @@ def test_the_first_run_line_and_the_report_are_on_different_streams(tmp_path: Pa
 def test_a_path_in_a_warning_is_not_cut_either(tmp_path: Path) -> None:
     missing = tmp_path / ("no-such-directory-with-a-long-name-" * 3)
     config = tmp_path / "config.yaml"
-    config.write_text(yaml.safe_dump({"sources": {"claude": [str(missing)], "codex": [], "gemini": []}, "timezone": "UTC"}))
+    config.write_text(yaml.safe_dump({"sources": {"claude": [str(missing)], "codex": [], "gemini": [], "pi": []}, "timezone": "UTC"}))
     result = ingest(tmp_path / "home", config=config, columns=80)
     assert result.exit_code == 0, result.output
     assert f"not found (skipped): claude: {missing}" in lines(result.stderr)
@@ -156,7 +156,7 @@ def test_a_log_that_cannot_be_read_is_a_warning_on_one_line(tmp_path: Path) -> N
     log.write_text("{}\n")
     log.chmod(0)
     config = tmp_path / "config.yaml"
-    config.write_text(yaml.safe_dump({"sources": {"claude": [str(root)], "codex": [], "gemini": []}, "timezone": "UTC"}))
+    config.write_text(yaml.safe_dump({"sources": {"claude": [str(root)], "codex": [], "gemini": [], "pi": []}, "timezone": "UTC"}))
     try:
         result = ingest(tmp_path / "home", config=config, columns=80)
     finally:
@@ -192,7 +192,7 @@ def unreadable(tmp_path: Path) -> Path:
     good = FIXTURES / "claude" / "projects" / "-home-dev-acme-shop" / "2c9f6d1e-7a4b-4e35-9b0d-58f3a1c7e402.jsonl"
     shutil.copy(good, root / "-proj" / good.name)
     config = tmp_path / "config.yaml"
-    config.write_text(yaml.safe_dump({"sources": {"claude": [str(root)], "codex": [], "gemini": []}, "timezone": "UTC"}))
+    config.write_text(yaml.safe_dump({"sources": {"claude": [str(root)], "codex": [], "gemini": [], "pi": []}, "timezone": "UTC"}))
     yield config
     bad.chmod(0o644)
 
@@ -253,6 +253,6 @@ class TestTheSameSessionTwice:
 def test_the_agent_option_shows_its_value_and_the_json_help_is_not_about_money(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["ingest", "--help"], env={"COLUMNS": "100"})
     text = " ".join(result.stdout.split())
-    assert "--agent -a AGENT" in text and "Only this agent: claude, codex, gemini." in text
+    assert "--agent -a AGENT" in text and "Only this agent: claude, codex, gemini, pi." in text
     assert "integer cents" not in text and "TEXT" not in text
     assert "--json" in text and "Print what the run did as JSON" in text

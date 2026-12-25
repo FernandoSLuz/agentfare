@@ -68,7 +68,7 @@ class Env:
         self.cfg = make_config(
             timezone="UTC",
             idle_gap_minutes=7,
-            sources={"claude": [str(self.claude_root)], "codex": [str(self.codex_root)], "gemini": []},
+            sources={"claude": [str(self.claude_root)], "codex": [str(self.codex_root)], "gemini": [], "pi": []},
         )
         self.store = Store(":memory:")
         monkeypatch.setattr(ingest_module, "get_parser", lambda agent: self.parsers[agent])

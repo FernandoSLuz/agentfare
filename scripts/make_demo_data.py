@@ -687,6 +687,7 @@ sources:
   claude: [claude/projects]
   codex: [codex/sessions]
   gemini: [gemini/tmp]
+  pi: []
 """
 
 WRITERS = {"claude": claude_files, "codex": codex_files, "gemini": gemini_files}

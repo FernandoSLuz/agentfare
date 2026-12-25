@@ -42,7 +42,7 @@ def register(app: typer.Typer) -> None:
         full: Annotated[bool, typer.Option("--full", help="Re-parse every file, even unchanged ones.")] = False,
         as_json: Annotated[bool, typer.Option("--json", help="Print what the run did as JSON: counts, problems and the database, stable keys.")] = False,
     ) -> None:
-        """Scan Claude Code, Codex CLI and Gemini CLI logs into the local database (incremental)."""
+        """Scan Claude Code, Codex CLI, Gemini CLI and Pi logs into the local database (incremental)."""
         st = ctx.obj
         if agent and agent not in AGENTS:
             raise typer.BadParameter(f"expected one of: {', '.join(AGENTS)}")

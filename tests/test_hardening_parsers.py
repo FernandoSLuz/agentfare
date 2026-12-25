@@ -124,3 +124,18 @@ def test_a_fifo_named_like_a_codex_rollout_is_skipped(tmp_path: Path) -> None:
     shutil.copytree(FIXTURES / "codex" / "sessions", root)
     fifo(root / "2026" / "09" / "29" / "rollout-2026-09-29T11-00-00-01a00000-0000-7000-8000-000000000009.jsonl")
     assert scan("codex", root) == (1, 1)
+
+
+def test_a_fifo_named_like_a_pi_session_is_skipped(tmp_path: Path) -> None:
+    root = tmp_path / "sessions"
+    proj = root / "--proj--"
+    proj.mkdir(parents=True)
+    session = proj / "2026-12-20_ok.jsonl"
+    session.write_text(
+        '{"type":"session","version":3,"id":"s1","timestamp":"2026-12-20T10:00:00Z","cwd":"/tmp/proj"}\n'
+        '{"type":"message","id":"a1","timestamp":"2026-12-20T10:00:01Z","message":{"role":"assistant","model":"m","usage":{"input":10,"output":5,"totalTokens":15}}}\n',
+        encoding="utf-8",
+    )
+    fifo(proj / "pipe.jsonl")
+    (proj / "link-to-pipe.jsonl").symlink_to(fifo(tmp_path / "pi-pipe"))
+    assert scan("pi", root) == (1, 1)
