@@ -73,7 +73,7 @@ class TestStore:
 
 class TestOneHourCacheWrites:
     def test_the_schema_has_the_1h_column_with_a_zero_default(self, store: Store) -> None:
-        assert SCHEMA_VERSION == 3
+        assert SCHEMA_VERSION == 4
         columns = {r["name"]: r for r in store.conn.execute("PRAGMA table_info(session_usage)")}
         assert columns["cache_write_1h"]["notnull"] == 1 and columns["cache_write_1h"]["dflt_value"] == "0"
         assert columns["cache_write"]["name"] == "cache_write"  # 5-minute writes keep their column
@@ -156,7 +156,7 @@ class TestMigrationFromVersion1:
         db = tmp_path / "old.db"
         build_v1_database(db)
         with Store(db) as s:
-            assert s.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 3
+            assert s.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 4
             assert usage_rows(s) == [("claude:old", "claude-opus-5-5", 100, 200, 300, 40, 0)]  # every old write was read as 5-minute
             [old] = s.sessions()
             assert old.usage == {"claude-opus-5-5": Usage(100, 200, 300, 40)}
@@ -694,7 +694,7 @@ class TestMigrationToSlots:
 
     def test_the_old_rows_count_at_the_slot_their_session_started_in(self, old: Path) -> None:
         with Store(old) as s:
-            assert s.conn.execute("PRAGMA user_version").fetchone()[0] == 3
+            assert s.conn.execute("PRAGMA user_version").fetchone()[0] == 4
             [first, *_] = s.sessions()  # "old" in a v1 file, "a" in a v2 one: both start at 10:00
             assert list(first.slots) == [("2026-09-01T10:00:00Z", first.primary_model)] and first.effective_slots() == first.slots
 

@@ -18,7 +18,8 @@ from .safeio import make_private_dirs, touch_private
 
 # 2: session_usage.cache_write_1h (1-hour cache writes are priced apart from 5-minute ones)
 # 3: session_usage.slot (one row per model and UTC 15-minute slot: money belongs to when it was spent)
-SCHEMA_VERSION = 3
+# v4: session_usage.provider and session_usage.duration_ms (local-model work ledger)
+SCHEMA_VERSION = 4
 
 
 class StoreError(ValueError):
@@ -77,6 +78,8 @@ CREATE TABLE IF NOT EXISTS session_usage (
     cache_write    INTEGER NOT NULL,             -- 5-minute (default TTL) writes
     output         INTEGER NOT NULL,
     cache_write_1h INTEGER NOT NULL DEFAULT 0,   -- 1-hour writes
+    provider       TEXT NOT NULL DEFAULT '',     -- source provider label when logged
+    duration_ms    INTEGER NOT NULL DEFAULT 0,   -- summed response duration in ms
     PRIMARY KEY (key, model, slot)
 );
 """
@@ -112,6 +115,8 @@ class StoredSession:
     # Empty means "all of ``usage`` counts at ``started_at``" (hand-built sessions, old rows).
     slots: dict[tuple[str, str], Usage] = field(default_factory=dict)
     clipped: bool = False  # True when part of the session's usage lies outside the queried period and was left out
+    providers: dict[str, str] = field(default_factory=dict)  # model -> source provider label
+    slot_durations_ms: dict[tuple[str, str], int] = field(default_factory=dict)  # (slot, model) -> summed ms
 
     @property
     def total_usage(self) -> Usage:
@@ -253,30 +258,37 @@ class Store:
         return {row["name"] for row in self.conn.execute("PRAGMA table_info(session_usage)")}
 
     def _migrate(self) -> None:
-        """Upgrade a database written by an older agentfare in place (v1: no 1-hour column, v2: no slot column)."""
-        if "slot" in self._usage_columns():
+        """Upgrade a database written by an older agentfare in place (v1 -> v2 -> v3 -> v4)."""
+        cols = self._usage_columns()
+        if "slot" in cols and "provider" in cols and "duration_ms" in cols:
             return
         with self.conn:
             # Another command may open the same old file at the same time: whoever gets the write lock first upgrades
             # it, the others look again and find nothing to do.
             self.conn.execute("BEGIN IMMEDIATE")
             columns = self._usage_columns()
-            if "slot" in columns:
-                return
-            # Forgetting the parsed files makes the next ingest re-read the logs: it splits v1's cache writes by TTL
-            # and, for v1 and v2 alike, puts every response at the time it was made instead of at the session's start.
-            self.conn.execute("DELETE FROM ingested_files")
-            self.conn.execute("ALTER TABLE session_usage RENAME TO session_usage_old")
-            self.conn.execute(_USAGE_TABLE)
-            # Until that re-read, an old row counts at the slot its session started in. v1 wrote every cache write as a
-            # 5-minute one, which is what the old column already holds.
-            one_hour = "u.cache_write_1h" if "cache_write_1h" in columns else "0"
-            self.conn.execute(
-                "INSERT INTO session_usage (key, model, slot, input, cache_read, cache_write, output, cache_write_1h)"
-                f" SELECT u.key, u.model, {_START_SLOT_SQL}, u.input, u.cache_read, u.cache_write, u.output, {one_hour}"
-                " FROM session_usage_old u JOIN sessions s ON s.key = u.key"
-            )
-            self.conn.execute("DROP TABLE session_usage_old")
+            if "slot" not in columns:
+                # Forgetting the parsed files makes the next ingest re-read the logs: it splits v1's cache writes by TTL
+                # and, for v1 and v2 alike, puts every response at the time it was made instead of at the session's start.
+                self.conn.execute("DELETE FROM ingested_files")
+                self.conn.execute("ALTER TABLE session_usage RENAME TO session_usage_old")
+                self.conn.execute(_USAGE_TABLE)
+                # Until that re-read, an old row counts at the slot its session started in. v1 wrote every cache write as a
+                # 5-minute one, which is what the old column already holds.
+                one_hour = "u.cache_write_1h" if "cache_write_1h" in columns else "0"
+                self.conn.execute(
+                    "INSERT INTO session_usage (key, model, slot, input, cache_read, cache_write, output, cache_write_1h)"
+                    f" SELECT u.key, u.model, {_START_SLOT_SQL}, u.input, u.cache_read, u.cache_write, u.output, {one_hour}"
+                    " FROM session_usage_old u JOIN sessions s ON s.key = u.key"
+                )
+                self.conn.execute("DROP TABLE session_usage_old")
+                columns = self._usage_columns()
+            if "provider" not in columns or "duration_ms" not in columns:
+                self.conn.execute("DELETE FROM ingested_files")
+                if "provider" not in columns:
+                    self.conn.execute("ALTER TABLE session_usage ADD COLUMN provider TEXT NOT NULL DEFAULT ''")
+                if "duration_ms" not in columns:
+                    self.conn.execute("ALTER TABLE session_usage ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0")
 
     def close(self) -> None:
         self.conn.close()
@@ -306,10 +318,13 @@ class Store:
                 ),
             )
             self.conn.executemany(
-                "INSERT INTO session_usage (key, model, slot, input, cache_read, cache_write, output, cache_write_1h)"
-                " VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO session_usage (key, model, slot, input, cache_read, cache_write, output, cache_write_1h, provider, duration_ms)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
                 [
-                    (rec.key, m, slot, u.input, u.cache_read, u.cache_write, u.output, u.cache_write_1h)
+                    (
+                        rec.key, m, slot, u.input, u.cache_read, u.cache_write, u.output, u.cache_write_1h,
+                        rec.providers.get(m, ""), max(0, int(rec.slot_durations_ms.get((slot, m), 0))),
+                    )
                     for (slot, m), u in usage.items()
                 ],
             )
@@ -378,19 +393,25 @@ class Store:
         ).fetchall()
         usage: dict[str, dict[str, Usage]] = {}
         slots: dict[str, dict[tuple[str, str], Usage]] = {}
+        providers: dict[str, dict[str, str]] = {}
+        durations: dict[str, dict[tuple[str, str], int]] = {}
         # Only the usage rows of the sessions above: an agent or project filter must not read the others' rows.
         conditions = filters + ([inside] if inside else [])
         usage_rows = self.conn.execute(
-            "SELECT u.key, u.model, u.slot, u.input, u.cache_read, u.cache_write, u.output, u.cache_write_1h"
+            "SELECT u.key, u.model, u.slot, u.input, u.cache_read, u.cache_write, u.output, u.cache_write_1h, u.provider, u.duration_ms"
             " FROM session_usage u" + (" JOIN sessions s ON s.key = u.key" if filters else "")
             + (" WHERE " + " AND ".join(conditions) if conditions else ""),
             args + inside_args,
         )
-        for key, model, slot, *tokens in usage_rows:
-            u = Usage(*tokens)
+        for key, model, slot, inp, cr, cw, out, cw1h, provider, duration_ms in usage_rows:
+            u = Usage(inp, cr, cw, out, cw1h)
             slots.setdefault(key, {})[(slot, model)] = u
             per_model = usage.setdefault(key, {})
             per_model[model] = per_model[model] + u if model in per_model else u
+            if provider:
+                providers.setdefault(key, {}).setdefault(model, provider)
+            if duration_ms:
+                durations.setdefault(key, {})[(slot, model)] = int(duration_ms)
         return [
             StoredSession(
                 key=r["key"], agent=r["agent"], session_id=r["session_id"], project=r["project"],
@@ -399,6 +420,7 @@ class Store:
                 error_retries=r["error_retries"], turns=r["turns"], prompts=r["prompts"],
                 primary_model=r["primary_model"], source_path=r["source_path"], usage=usage.get(r["key"], {}),
                 slots=slots.get(r["key"], {}), clipped=bool(r["clipped"]),
+                providers=providers.get(r["key"], {}), slot_durations_ms=durations.get(r["key"], {}),
             )
             for r in rows
         ]

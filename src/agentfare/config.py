@@ -114,6 +114,15 @@ router:
       medium: {input: 135000, cache_read: 8800000,   cache_write: 130000,  output: 65000}
       heavy:  {input: 770000, cache_read: 118000000, cache_write: 1500000, output: 480000}
 
+# Local-model work ledger (`agentfare local`). Keep provider names matching what your logs record; leave cost fields null
+# until you enter your own measured power, electricity rate and optional hourly hardware amortization.
+local:
+  providers: [local, ollama, lmstudio, llama-swap, vllm]
+  reference_model: null
+  power_watts: null
+  kwh_usd: null
+  amortization_usd_per_hour: null
+
 # How `agentfare run` hands the chosen model to each agent CLI. Add your own agent here: its commands are matched by
 # basename (/usr/local/bin/claude is `claude`), and it also needs router.run.models.<agent> entries to be routed, or it
 # runs unchanged with a warning.
@@ -220,6 +229,23 @@ def validate(cfg: "Config", table: "PriceTable") -> list[str]:
 
 _MISSING: Any = object()  # a setting that is not written in the file
 
+
+def _check_local_settings(cfg: "Config") -> None:
+    node = cfg.data.get("local")
+    if node is None:
+        return
+    if not isinstance(node, dict):
+        raise ConfigError("local must be a mapping")
+    providers = node.get("providers")
+    if providers is not None and (not isinstance(providers, list) or not all(isinstance(p, str) and p.strip() for p in providers)):
+        raise ConfigError("local.providers must be a list of non-empty provider names")
+    ref = node.get("reference_model")
+    if ref is not None and (not isinstance(ref, str) or not ref.strip()):
+        raise ConfigError(f"local.reference_model must be a model id or null, got {_shown(ref)}")
+    for key in ("power_watts", "kwh_usd", "amortization_usd_per_hour"):
+        val = node.get(key)
+        if val is not None:
+            _router_number(val, f"local.{key}")
 
 def _router_number(value: Any, where: str, *, whole: bool = False) -> Decimal:
     """A non-negative finite number of the router settings, exactly as written (the messages are the router's own)."""
@@ -403,6 +429,7 @@ class Config:
         for agent in _RELOCATION:
             self.sources(agent)
         _check_router_numbers(self)
+        _check_local_settings(self)
 
     def local_tz_warning(self) -> str | None:
         """What to say when ``timezone: local`` could not be read as a named zone and is today's UTC offset instead."""

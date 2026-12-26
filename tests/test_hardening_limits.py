@@ -419,7 +419,7 @@ class TestReadOnlyDatabase:
             conn.execute("PRAGMA user_version = 2")
         assert cli(seeded, "summary").exit_code == 0
         with sqlite3.connect(db) as conn:
-            assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+            assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
 
     def test_a_newer_database_and_a_damaged_one_are_reported_as_before(self, seeded: Path) -> None:
         import sqlite3
