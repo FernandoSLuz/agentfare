@@ -13,17 +13,18 @@ from .pricing import ModelPrice, PriceTable
 _UCENTS_PER_TOKEN_PER_USD_M = Decimal(100)
 
 
-def usage_cost_ucents(usage: Usage, price: ModelPrice) -> int:
+def usage_cost_ucents(usage: Usage, price: ModelPrice, *, prompt_tokens: int | None = None) -> int:
     """Exact cost of ``usage`` at ``price`` in micro-cents (rounded half-up once, at the end)."""
-    if not price.priced:
+    effective = price.for_prompt(prompt_tokens)
+    if not effective.priced:
         raise ValueError(f"{price.model} has no verified price")
     with localcontext(EXACT_CONTEXT):
         total = (
-            Decimal(usage.input) * price.input  # type: ignore[operator]
-            + Decimal(usage.cache_read) * price.cached_rate  # type: ignore[operator]
-            + Decimal(usage.cache_write) * price.cache_write_rate  # type: ignore[operator]
-            + Decimal(usage.cache_write_1h) * price.cache_write_1h_rate  # type: ignore[operator]
-            + Decimal(usage.output) * price.output  # type: ignore[operator]
+            Decimal(usage.input) * effective.input  # type: ignore[operator]
+            + Decimal(usage.cache_read) * effective.cached_rate  # type: ignore[operator]
+            + Decimal(usage.cache_write) * effective.cache_write_rate  # type: ignore[operator]
+            + Decimal(usage.cache_write_1h) * effective.cache_write_1h_rate  # type: ignore[operator]
+            + Decimal(usage.output) * effective.output  # type: ignore[operator]
         ) * _UCENTS_PER_TOKEN_PER_USD_M
         return int(total.to_integral_value(rounding=ROUND_HALF_UP))
 

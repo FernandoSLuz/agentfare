@@ -130,6 +130,25 @@ Aqui as leituras de cache custam $0.20 por 1M de tokens até 2026-10-06 e $0.10 
 
 </details>
 
+### Faixas de tamanho de prompt
+
+Modelos cujo provedor cobra mais caro em prompts longos podem declarar `prompt_tiers` em ordem crescente com `above_tokens` (estritamente maior que o limite) e preços verificados completos (`input` e `output` obrigatórios; campos opcionais não são copiados da linha base):
+
+```yaml
+models:
+  example-model:
+    input: 1.0
+    cached_input: 0.10
+    output: 5.0
+    prompt_tiers:
+      - above_tokens: 100000
+        input: 5.0
+        cached_input: 0.50
+        output: 25.0
+```
+
+`ModelPrice.for_prompt(prompt_tokens)` e `usage_cost_ucents(usage, price, prompt_tokens=...)` selecionam a faixa correspondente, e `agentfare prices --json` inclui `prompt_tiers` nas linhas que os declaram. Relatórios agregados por sessão ainda não têm o tamanho de prompt por requisição, então continuam cobrando pela linha base.
+
 ### Conferindo os preços
 
 ```sh

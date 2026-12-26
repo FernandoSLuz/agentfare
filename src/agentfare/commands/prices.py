@@ -228,6 +228,17 @@ def _model_json(table: PriceTable, p: ModelPrice) -> dict[str, Any]:
         "note": p.note,
         "aliases": sorted(a for a, target in table.aliases.items() if target == p.model),
         **({"before": before} if before else {}),
+        **(
+            {
+                "prompt_tiers": [
+                    {"above_tokens": tier.above_tokens, "prices_per_mtok": {f: _money(vals[f]) if f in vals else None for f in PRICE_FIELDS}}
+                    for tier in p.prompt_tiers
+                    for vals in [dict(tier.prices)]
+                ]
+            }
+            if p.prompt_tiers
+            else {}
+        ),
     }
 
 

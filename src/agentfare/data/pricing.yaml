@@ -68,6 +68,13 @@ models:
     source: https://platform.claude.com/docs/en/about-claude/pricing
     checked: 2026-12-07
     note: Rates for prompts up to 100,000 tokens. A request whose prompt is over 100,000 tokens, counting all its input tokens with cache reads and cache writes, costs 5x for all its tokens (0.50 in / 0.05 cached / 2.50 out, cache writes 0.625 and 1.00). cache_write is the 5-minute rate and cache_write_1h the 1-hour rate. Thinking tokens are billed as output.
+    prompt_tiers:
+      - above_tokens: 100000
+        input: 0.50
+        cached_input: 0.05
+        output: 2.50
+        cache_write: 0.625
+        cache_write_1h: 1.0
 
   # claude-opus-4-8 | source: https://platform.claude.com/docs/en/about-claude/pricing | checked: 2026-09-30
   claude-opus-4-8:
@@ -234,6 +241,11 @@ models:
     source: https://aistudio.google.com/docs/pricing.md
     checked: 2026-12-08
     note: Rates for prompts up to 200k tokens; above that the page lists 4.00 / 0.40 / 18.00. Output includes thinking tokens; cache storage is billed hourly and not modelled.
+    prompt_tiers:
+      - above_tokens: 200000
+        input: 4.0
+        cached_input: 0.40
+        output: 18.0
 
   # gemini-3.5-flash | source: https://ai.google.dev/gemini-api/docs/pricing | checked: 2026-09-30
   gemini-3.5-flash:
@@ -305,6 +317,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing.md
     checked: 2026-09-30
     note: Standard table of the pricing page, read in its Markdown view because the HTML view draws only three rows per table without JavaScript. The gpt-5.6-luna model page shows the same input, cached and output rates and states the 1.25x cache-write rule, without a cache-write row. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Reasoning tokens are billed as output.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 0.40
+        cached_input: 0.04
+        output: 1.80
+        cache_write: 0.50
 
   # gpt-5.6-sol | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-12-08
   gpt-5.6-sol:
@@ -322,6 +340,12 @@ models:
         cached_input: 0.40
         output: 20.0
         cache_write: 5.0
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 10.0
+        cached_input: 1.0
+        output: 45.0
+        cache_write: 12.5
 
   # gpt-5.6-terra | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-09-30
   gpt-5.6-terra:
@@ -333,6 +357,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing.md
     checked: 2026-09-30
     note: Standard table of the pricing page, read in its Markdown view because the HTML view draws only three rows per table without JavaScript. The gpt-5.6-terra model page shows the same input, cached and output rates and states the 1.25x cache-write rule, without a cache-write row. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Reasoning tokens are billed as output.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 4.0
+        cached_input: 0.40
+        output: 18.0
+        cache_write: 5.0
 
   # gpt-6-astra | source: https://developers.openai.com/api/docs/pricing | checked: 2026-09-30
   gpt-6-astra:
@@ -344,6 +374,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing
     checked: 2026-09-30
     note: Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Batch and Flex are 50% of these rates, Fast is 2x. Reasoning tokens are billed as output. Ultrafast is 6x.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 20.0
+        cached_input: 2.0
+        output: 75.0
+        cache_write: 25.0
 
   # gpt-6-luna | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-12-08
   gpt-6-luna:
@@ -355,6 +391,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing.md
     checked: 2026-12-08
     note: Standard table of the pricing page, read in its Markdown view because the HTML view draws only four rows per table without JavaScript and this is no longer one of them. The gpt-6-luna model page shows the same four prices. cache_write is the 30-minute rate; a 12-hour cache write costs 0.25 and is not modelled. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Batch and Flex are 50% of these rates, Fast is 2x. Reasoning tokens are billed as output. Not gpt-5.6-luna, which is a separate model with its own price.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 0.20
+        cached_input: 0.02
+        output: 0.75
+        cache_write: 0.25
 
   # gpt-6-sol | source: https://developers.openai.com/api/docs/models/gpt-6-sol | checked: 2026-09-30
   gpt-6-sol:
@@ -366,6 +408,12 @@ models:
     source: https://developers.openai.com/api/docs/models/gpt-6-sol
     checked: 2026-09-30
     note: Price from the gpt-6-sol model page, which says to see GPT-6.1 Sol for the newer Sol model; the pricing page's Standard table lists both, and its gpt-6-sol row (2.00 / 0.20 / 2.50 / 10.00) agrees. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Batch and Flex are 50% of these rates, Fast is 2x. Reasoning tokens are billed as output.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 4.0
+        cached_input: 0.40
+        output: 15.0
+        cache_write: 5.0
 
   # gpt-6.1-sol | source: https://developers.openai.com/api/docs/pricing | checked: 2026-09-30
   gpt-6.1-sol:
@@ -377,6 +425,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing
     checked: 2026-09-30
     note: Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Batch and Flex are 50% of these rates, Fast is 2x. Reasoning tokens are billed as output.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 4.0
+        cached_input: 0.20
+        output: 15.0
+        cache_write: 5.0
 
   # gpt-6.1-terra | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-12-08
   gpt-6.1-terra:
@@ -388,6 +442,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing.md
     checked: 2026-12-08
     note: Standard table of the pricing page, read in its Markdown view because the HTML view draws only four rows per table without JavaScript and this is not one of them. The gpt-6.1-terra model page shows the same four prices. cache_write is the 30-minute rate; a 12-hour cache write costs 2.50 and is not modelled. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Batch and Flex are 50% of these rates, Fast is 2x. Reasoning tokens are billed as output.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 2.0
+        cached_input: 0.10
+        output: 7.50
+        cache_write: 2.50
 
   # gpt-6.2-astra | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-12-08
   gpt-6.2-astra:
@@ -399,6 +459,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing.md
     checked: 2026-12-08
     note: Standard table of the pricing page, read in its Markdown view, the one view that shows every row. The gpt-6.2-astra model page shows the same four prices. cache_write is the 30-minute rate; a 12-hour cache write costs 20.00 and is not modelled. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Batch is 50% of these rates, Fast is 2x, Ultrafast is 3x until the end of February 2027 and 6x after that. Reasoning tokens are billed as output.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 16.0
+        cached_input: 0.80
+        output: 60.0
+        cache_write: 20.0
 
   # gpt-6.2-sol | source: https://developers.openai.com/api/docs/pricing.md | checked: 2026-12-08
   gpt-6.2-sol:
@@ -410,6 +476,12 @@ models:
     source: https://developers.openai.com/api/docs/pricing.md
     checked: 2026-12-08
     note: Standard table of the pricing page, read in its Markdown view, the one view that shows every row. The gpt-6.2-sol model page shows the same four prices. cache_write is the 30-minute rate; a 12-hour cache write costs 5.00 and is not modelled. Above 272K input tokens the whole request costs 2x input and cache rates and 1.5x output. Batch is 50% of these rates, Fast is 2x, Ultrafast is 3x until the end of February 2027 and 6x after that. Reasoning tokens are billed as output. In none of the logs on the development machine; tabled because the Codex models page names it as the model for everyday coding and as the replacement of gpt-5.6-sol in Codex.
+    prompt_tiers:
+      - above_tokens: 272000
+        input: 4.0
+        cached_input: 0.20
+        output: 15.0
+        cache_write: 5.0
 
   # grok-4.7 | source: https://docs.x.ai/developers/models/grok-4.7 | checked: 2026-09-30
   grok-4.7:

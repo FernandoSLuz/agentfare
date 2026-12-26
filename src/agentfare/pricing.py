@@ -67,7 +67,17 @@ MIN_PRICE_EXPONENT = -100
 MAX_NUMBER_TEXT = 128
 MAX_NAME_CHARS = 200  # model ids and aliases
 MAX_BEFORE = 20  # earlier prices of one model: a provider changes a price a few times in a model's life
+MAX_PROMPT_TIERS = 10  # prompt-length pricing tiers of one model
+MAX_PROMPT_TOKENS = 100_000_000
 TEXT_LIMITS = {"provider": 100, "source": 2000, "checked": 40, "note": 5000}
+
+
+@dataclass(frozen=True)
+class PromptTier:
+    """What a model costs when a prompt is strictly longer than ``above_tokens``."""
+
+    above_tokens: int
+    prices: tuple[tuple[str, Decimal], ...]  # (price field, USD per 1M tokens), in PRICE_FIELDS order; input and output are there
 
 
 @dataclass(frozen=True)
@@ -92,6 +102,7 @@ class ModelPrice:
     note: str = ""
     unverified_fields: tuple[str, ...] = ()
     before: tuple[EarlierPrice, ...] = ()  # what the model cost earlier, oldest first
+    prompt_tiers: tuple[PromptTier, ...] = ()  # higher rates above prompt thresholds, ascending
 
     @property
     def priced(self) -> bool:
@@ -104,6 +115,27 @@ class ModelPrice:
         for the price of every slot it shows."""
         blank = dict.fromkeys(PRICE_FIELDS)
         return tuple((e.until, replace(self, before=(), unverified_fields=(), **{**blank, **dict(e.prices)})) for e in self.before)
+
+    @cached_property
+    def _tier_prices(self) -> tuple[tuple[int, ModelPrice], ...]:
+        """(above_tokens, this row with that tier's prices) for every prompt-length tier."""
+        blank = dict.fromkeys(PRICE_FIELDS)
+        return tuple(
+            (t.above_tokens, replace(self, before=(), prompt_tiers=(), unverified_fields=(), **{**blank, **dict(t.prices)}))
+            for t in self.prompt_tiers
+        )
+
+    def for_prompt(self, prompt_tokens: int | None) -> ModelPrice:
+        """The price tier in force for a prompt of ``prompt_tokens`` tokens (strictly ``> above_tokens``)."""
+        if prompt_tokens is None or not self._tier_prices:
+            return self
+        chosen = self
+        for above_tokens, tier_price in self._tier_prices:
+            if prompt_tokens > above_tokens:
+                chosen = tier_price
+            else:
+                break
+        return chosen
 
     def at(self, when: str) -> ModelPrice:
         """The price in force at ``when``, a UTC time or slot as this package writes them (``2026-10-06T23:45:00Z``).
@@ -311,6 +343,48 @@ def _before(value: Any, name: Any, priced: bool) -> tuple[EarlierPrice, ...]:
     return tuple(out)
 
 
+def _prompt_tokens(value: Any, where: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0 or value > MAX_PROMPT_TOKENS:
+        raise PricingError(f"{where}: expected a positive whole number up to {MAX_PROMPT_TOKENS:,}, got {_shown(value)}")
+    return value
+
+
+def _prompt_tiers(value: Any, name: Any, priced: bool) -> tuple[PromptTier, ...]:
+    """The ``prompt_tiers`` list of a model: strictly ascending ``above_tokens`` with full verified rates."""
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise PricingError(f"{name}.prompt_tiers: expected a list of prompt tiers, got {_shown(value)}")
+    if len(value) > MAX_PROMPT_TIERS:
+        raise PricingError(f"{name}.prompt_tiers: {len(value):,} tiers, at most {MAX_PROMPT_TIERS} are kept for a model")
+    if value and not priced:
+        raise PricingError(f"{name}.prompt_tiers: prompt tiers need a row whose input and output prices are verified")
+    out: list[PromptTier] = []
+    for n, item in enumerate(value, 1):
+        where = f"{name}.prompt_tiers[{n}]"
+        if not isinstance(item, dict):
+            raise PricingError(f"{where}: expected 'above_tokens' and the prices of that tier, got {_shown(item)}")
+        for key in item:
+            if not (isinstance(key, str) and key in ("above_tokens", *PRICE_FIELDS)):
+                raise PricingError(f"{where}: unknown key {_shown(key)} (expected above_tokens, {', '.join(PRICE_FIELDS)})")
+        if "above_tokens" not in item:
+            raise PricingError(f"{where}: needs 'above_tokens'")
+        above_tokens = _prompt_tokens(item["above_tokens"], f"{where}.above_tokens")
+        prices: list[tuple[str, Decimal]] = []
+        for f in PRICE_FIELDS:
+            if f in item:
+                number, _ = _num(item[f], f"{where}.{f}")
+                if number is None:
+                    raise PricingError(f"{where}.{f}: a prompt tier price must be a number")
+                prices.append((f, number))
+        if not {"input", "output"} <= {f for f, _ in prices}:
+            raise PricingError(f"{where}: a prompt tier states its input and output prices, and nothing is taken from the row")
+        if out and above_tokens <= out[-1].above_tokens:
+            raise PricingError(f"{where}.above_tokens: {above_tokens} is not above {out[-1].above_tokens} (tiers must ascend)")
+        out.append(PromptTier(above_tokens, tuple(prices)))
+    return tuple(out)
+
+
 def parse_pricing(doc: dict[str, Any], path: Path | None = None) -> PriceTable:
     if not isinstance(doc, dict) or not isinstance(doc.get("models"), dict):
         raise PricingError("pricing file needs a top-level 'models' mapping")
@@ -336,6 +410,7 @@ def parse_pricing(doc: dict[str, Any], path: Path | None = None) -> PriceTable:
             note=_text(entry.get("note"), f"{name}.note", TEXT_LIMITS["note"]),
             unverified_fields=tuple(unverified),
             before=_before(entry.get("before"), name, vals["input"] is not None and vals["output"] is not None),
+            prompt_tiers=_prompt_tiers(entry.get("prompt_tiers"), name, vals["input"] is not None and vals["output"] is not None),
             **vals,
         )
     raw_aliases = doc.get("aliases") or {}
@@ -473,6 +548,11 @@ def dump_pricing(table: PriceTable, header: str = "") -> str:
             for earlier in p.before:
                 lines.append(f"      - until: {earlier.until}")
                 lines += [f"        {f}: {_fmt(value, False)}" for f, value in earlier.prices]
+        if p.prompt_tiers:
+            lines.append("    prompt_tiers:")
+            for tier in p.prompt_tiers:
+                lines.append(f"      - above_tokens: {tier.above_tokens}")
+                lines += [f"        {f}: {_fmt(value, False)}" for f, value in tier.prices]
     if table.aliases:
         lines += ["", "aliases:"]
         for a in sorted(table.aliases):

@@ -807,3 +807,81 @@ class TestMissingBuiltinModels:
         override.write_text(dump_pricing(packaged), encoding="utf-8")
         loaded = load_pricing(path=override)
         assert missing_builtin_models(loaded, packaged) == []
+
+
+class TestPromptTiers:
+    def test_parses_prompt_tiers_and_selects_strictly_above_threshold(self) -> None:
+        from agentfare.pricing import PromptTier
+
+        doc = {
+            "models": {
+                "tiered": {
+                    "provider": "anthropic",
+                    "input": 1,
+                    "cached_input": 0.1,
+                    "output": 5,
+                    "cache_write": 1.25,
+                    "prompt_tiers": [
+                        {"above_tokens": 100_000, "input": 2, "cached_input": 0.2, "output": 10},
+                        {"above_tokens": 200_000, "input": 4, "cached_input": 0.4, "output": 15, "cache_write": 5},
+                    ],
+                }
+            }
+        }
+        p = parse_pricing(doc).models["tiered"]
+        assert len(p.prompt_tiers) == 2
+        assert isinstance(p.prompt_tiers[0], PromptTier)
+        assert p.for_prompt(None) is p
+        assert p.for_prompt(100_000) is p
+        t1 = p.for_prompt(100_001)
+        assert (t1.input, t1.cached_input, t1.output) == (Decimal("2"), Decimal("0.2"), Decimal("10"))
+        assert t1.cache_write is None and t1.cache_write_rate == Decimal("2")
+        assert t1.prompt_tiers == () and t1.before == ()
+        t2 = p.for_prompt(250_000)
+        assert (t2.input, t2.cached_input, t2.output, t2.cache_write) == (Decimal("4"), Decimal("0.4"), Decimal("15"), Decimal("5"))
+
+    @pytest.mark.parametrize(
+        "tiers",
+        [
+            "not-a-list",
+            [{"above_tokens": 0, "input": 2, "output": 10}],
+            [{"above_tokens": -10, "input": 2, "output": 10}],
+            [{"above_tokens": True, "input": 2, "output": 10}],
+            [{"above_tokens": 100_000, "input": 2}],
+            [{"above_tokens": 100_000, "input": "unverified", "output": 10}],
+            [{"above_tokens": 100_000, "input": 2, "output": 10, "extra": 1}],
+            [
+                {"above_tokens": 200_000, "input": 4, "output": 15},
+                {"above_tokens": 200_000, "input": 8, "output": 30},
+            ],
+            [
+                {"above_tokens": 200_000, "input": 4, "output": 15},
+                {"above_tokens": 100_000, "input": 2, "output": 10},
+            ],
+        ],
+    )
+    def test_invalid_prompt_tiers_are_rejected(self, tiers: Any) -> None:
+        with pytest.raises(PricingError):
+            parse_pricing(bad_entry(prompt_tiers=tiers))
+
+    def test_unverified_base_cannot_have_prompt_tiers(self) -> None:
+        doc = {"models": {"m": {"input": "unverified", "output": 5, "prompt_tiers": [{"above_tokens": 100_000, "input": 2, "output": 10}]}}}
+        with pytest.raises(PricingError):
+            parse_pricing(doc)
+
+    def test_prompt_tiers_round_trip_through_dump_pricing(self) -> None:
+        doc = {
+            "models": {
+                "m": {
+                    "provider": "openai",
+                    "input": 2.0,
+                    "cached_input": 0.10,
+                    "output": 10.0,
+                    "cache_write": 2.5,
+                    "prompt_tiers": [{"above_tokens": 272_000, "input": 4.0, "cached_input": 0.20, "output": 15.0, "cache_write": 5.0}],
+                }
+            }
+        }
+        original = parse_pricing(doc)
+        reloaded = parse_pricing(yaml.safe_load(dump_pricing(original)))
+        assert reloaded.models["m"].prompt_tiers == original.models["m"].prompt_tiers
