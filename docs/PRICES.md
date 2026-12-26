@@ -130,6 +130,25 @@ Here cache reads cost $0.20 per 1M tokens until 2026-10-06 and $0.10 from 2026-1
 
 </details>
 
+### Prompt-length tiers
+
+Models whose provider charges higher rates for long prompts can declare ascending `prompt_tiers` entries with `above_tokens` (strictly greater than the threshold) and full verified prices (`input` and `output` required; optional fields are never copied from the base row):
+
+```yaml
+models:
+  example-model:
+    input: 1.0
+    cached_input: 0.10
+    output: 5.0
+    prompt_tiers:
+      - above_tokens: 100000
+        input: 5.0
+        cached_input: 0.50
+        output: 25.0
+```
+
+`ModelPrice.for_prompt(prompt_tokens)` and `usage_cost_ucents(usage, price, prompt_tokens=...)` select the matching tier, and `agentfare prices --json` includes `prompt_tiers` on rows that declare them. Existing aggregate session reports do not have per-request prompt sizes, so they continue to price tokens at the base row.
+
 ### Checking the prices
 
 ```sh

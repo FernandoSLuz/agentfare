@@ -301,3 +301,24 @@ class TestReprice:
         # plain has neither cached_input nor cache_write: both buckets at its input rate 1.5
         assert reprice(usage, "plain", table) == 300_000_000
         assert reprice(usage, "claude-x", table) == 405_000_000  # 3.75 + 0.30 -> $4.05
+
+
+class TestPromptTierCost:
+    def test_usage_cost_applies_prompt_tier_above_threshold(self, make_table: Callable[..., PriceTable]) -> None:
+        t = make_table(
+            {
+                "tiered": {
+                    "input": 1.0,
+                    "cached_input": 0.10,
+                    "output": 5.0,
+                    "cache_write": 1.25,
+                    "prompt_tiers": [
+                        {"above_tokens": 100_000, "input": 5.0, "cached_input": 0.50, "output": 25.0, "cache_write": 6.25},
+                    ],
+                }
+            }
+        )
+        p = price(t, "tiered")
+        u = Usage(input=10_000, cache_read=90_000, output=1_000)
+        assert usage_cost_ucents(u, p) == usage_cost_ucents(u, p, prompt_tokens=100_000)
+        assert usage_cost_ucents(u, p, prompt_tokens=100_001) == 5 * usage_cost_ucents(u, p, prompt_tokens=100_000)

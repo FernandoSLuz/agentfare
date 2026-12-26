@@ -432,7 +432,7 @@ class TestResult:
         from agentfare.pricing import PriceTable, builtin_path, dump_pricing, load_pricing
 
         builtin = load_pricing(path=builtin_path())
-        models = {name: replace(p, input=None, cached_input=None, output=None, unverified_fields=("input", "cached_input", "output"))
+        models = {name: replace(p, input=None, cached_input=None, output=None, unverified_fields=("input", "cached_input", "output"), prompt_tiers=())
                   if name == "gpt-6-astra" else p for name, p in builtin.models.items()}
         (tmp_path / "prices.yaml").write_text(dump_pricing(PriceTable(models=models, aliases=dict(builtin.aliases))))
         config = tmp_path / "cfg.yaml"

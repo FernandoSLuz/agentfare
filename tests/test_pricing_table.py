@@ -967,3 +967,31 @@ def test_aliases_resolve_to_existing_models(table):
 )
 def test_vendor_spellings_resolve(table, seen_in_a_log, canonical):
     assert table.resolve(seen_in_a_log) == canonical
+
+
+def test_builtin_prompt_tiers_match_documented_long_context_multipliers(table):
+    haiku = table.models["claude-haiku-5-5"]
+    assert [t.above_tokens for t in haiku.prompt_tiers] == [100_000]
+    hi = haiku.for_prompt(100_001)
+    assert (hi.input, hi.cached_input, hi.output, hi.cache_write, hi.cache_write_1h) == (
+        haiku.input * 5, haiku.cached_input * 5, haiku.output * 5, haiku.cache_write * 5, haiku.cache_write_1h * 5
+    )
+
+    gem = table.models["gemini-3.1-pro-preview"]
+    assert [t.above_tokens for t in gem.prompt_tiers] == [200_000]
+    ghi = gem.for_prompt(200_001)
+    assert (ghi.input, ghi.cached_input, ghi.output) == (Decimal("4.0"), Decimal("0.40"), Decimal("18.0"))
+
+    openai_272k = (
+        "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra",
+        "gpt-6-astra", "gpt-6-luna", "gpt-6-sol",
+        "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol",
+    )
+    for model in openai_272k:
+        p = table.models[model]
+        assert [t.above_tokens for t in p.prompt_tiers] == [272_000], model
+        long_p = p.for_prompt(272_001)
+        assert long_p.input == p.input * 2, model
+        assert long_p.cached_input == p.cached_input * 2, model
+        assert long_p.cache_write == p.cache_write * 2, model
+        assert long_p.output == p.output * Decimal("1.5"), model
