@@ -37,6 +37,14 @@ The header of every report names its period: `all time`, `week 2026-09-28 .. 202
 
 </details>
 
+### Local-model work ledger
+
+```sh
+agentfare local --since 2026-12-01
+```
+
+Separates local providers (configured in `local.providers`) from paid API spend, shows API-equivalent value when `local.reference_model` (or `--reference-model`) is set, and reports declared energy/hardware cost or `local cost not configured`.
+
 ### Reading the logs
 
 Every command that reads data scans the logs first when something changed, so you rarely need to start a scan yourself.

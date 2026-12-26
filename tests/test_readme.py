@@ -264,6 +264,7 @@ CONFIG_TEXT = {
     "router.run.default_tokens.heavy": "The same for a heavy task.",
     "agents.claude": "Commands that count as Claude Code (matched by basename) and the flag that takes a model.",
     "agents.codex": "Commands that count as Codex CLI, and its model flag.",
+    "local": "Settings for `agentfare local`: provider names counted as local, optional reference paid model, power draw, electricity rate and hourly hardware amortization.",
     "agents.gemini": "Commands that count as Gemini CLI, and its model flag.",
 }  # fmt: skip
 

@@ -221,6 +221,8 @@ class _Session:
     def _start(self, p: dict[str, Any]) -> None:
         self.meta = p
         self.thread_id = p["id"] if isinstance(p.get("id"), str) else None
+        raw_mp = p.get("model_provider")
+        self.model_provider = raw_mp.strip().lower() if isinstance(raw_mp, str) and raw_mp.strip() else ""
         source = p.get("source")
         self.subagent = isinstance(source, dict) and "subagent" in source
         first_own = p.get("subagent_history_start_ordinal")
@@ -369,6 +371,7 @@ class _Session:
             error_retries=self.error_retries,
             turns=self.turns,
             prompts=0 if self.subagent else (self.prompt_items or self.prompt_events),
+            providers={name: prov for name in usage} if (prov := getattr(self, 'model_provider', '')) else {},
         )
 
 

@@ -105,8 +105,9 @@ class _Parser:
         session_id = path.stem
         cwd: str | None = None
         fallback_model = ""
+        fallback_provider = ""
         timestamps: list[datetime] = []
-        responses: dict[str, tuple[Usage, str, datetime | None]] = {}
+        responses: dict[str, tuple[Usage, str, datetime | None, str, int]] = {}
         anon_seq = 0
         prompts = 0
         seen_tools: set[str] = set()
@@ -146,6 +147,9 @@ class _Parser:
                         model_id = rec.get("modelId")
                         if isinstance(model_id, str) and model_id.strip():
                             fallback_model = model_id.strip()
+                        prov = rec.get("provider")
+                        if isinstance(prov, str) and prov.strip():
+                            fallback_provider = prov.strip().lower()
                         continue
 
                     if rec_type != "message" or msg is None:
@@ -191,6 +195,10 @@ class _Parser:
 
                     raw_model = msg.get("model")
                     model = raw_model.strip() if isinstance(raw_model, str) and raw_model.strip() else (fallback_model or "unknown")
+                    raw_provider = msg.get("provider")
+                    provider = raw_provider.strip().lower() if isinstance(raw_provider, str) and raw_provider.strip() else fallback_provider
+                    raw_dur = msg.get("durationMs")
+                    duration_ms = raw_dur if isinstance(raw_dur, int) and not isinstance(raw_dur, bool) and raw_dur > 0 else 0
                     rid = rec.get("id")
                     if isinstance(rid, str) and rid.strip():
                         key = rid.strip()
@@ -200,10 +208,16 @@ class _Parser:
 
                     prev = responses.get(key)
                     if prev is None:
-                        responses[key] = (usage, model, stamp)
+                        responses[key] = (usage, model, stamp, provider, duration_ms)
                     else:
-                        prev_usage, prev_model, prev_stamp = prev
-                        responses[key] = (_peak(prev_usage, usage), model or prev_model, stamp or prev_stamp)
+                        prev_usage, prev_model, prev_stamp, prev_provider, prev_dur = prev
+                        responses[key] = (
+                            _peak(prev_usage, usage),
+                            model or prev_model,
+                            stamp or prev_stamp,
+                            provider or prev_provider,
+                            max(prev_dur, duration_ms),
+                        )
         except OSError:
             return []
 
@@ -217,10 +231,16 @@ class _Parser:
 
         usage_by_model: dict[str, Usage] = {}
         slots: dict[tuple[str, str], Usage] = {}
-        for u, model, stamp in responses.values():
+        providers: dict[str, str] = {}
+        slot_durations_ms: dict[tuple[str, str], int] = {}
+        for u, model, stamp, provider, duration_ms in responses.values():
             usage_by_model[model] = usage_by_model[model] + u if model in usage_by_model else u
             slot_key = (slot_of(stamp or started), model)
             slots[slot_key] = slots[slot_key] + u if slot_key in slots else u
+            if provider and model not in providers:
+                providers[model] = provider
+            if duration_ms > 0:
+                slot_durations_ms[slot_key] = slot_durations_ms.get(slot_key, 0) + duration_ms
 
         return [
             SessionRecord(
@@ -239,6 +259,8 @@ class _Parser:
                 error_retries=len(seen_errors) + anon_errors,
                 turns=len(responses),
                 prompts=prompts,
+                providers=providers,
+                slot_durations_ms=slot_durations_ms,
             )
         ]
 

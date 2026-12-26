@@ -37,6 +37,14 @@ O `summary --top N` (10 por padrão) mostra os N maiores projetos e os N dias ma
 
 </details>
 
+### Livro-caixa de trabalho local
+
+```sh
+agentfare local --since 2026-12-01
+```
+
+Separa provedores locais (configurados em `local.providers`) do gasto pago em API, mostra o valor equivalente em API quando `local.reference_model` (ou `--reference-model`) está configurado e informa o custo local declarado ou `local cost not configured`.
+
 ### Lendo os logs
 
 Todo comando que lê dados varre os logs antes quando algo mudou, então você raramente precisa iniciar uma varredura por conta própria.

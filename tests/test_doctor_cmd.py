@@ -523,7 +523,7 @@ class TestDatabase:
         _, found = checks(home=filled, env={"AGENTFARE_NOW": "2026-10-02T12:00:00Z"})
         check = found["database"]
         assert check["status"] == "ok", check
-        assert "3 sessions" in check["detail"] and "schema 3" in check["detail"] and "0600" in check["detail"]
+        assert "3 sessions" in check["detail"] and f"schema {SCHEMA_VERSION}" in check["detail"] and "0600" in check["detail"]
         assert "2026-09-30T12:00:00Z" in check["detail"] and "2 days ago" in check["detail"]
         assert check["data"] == {"path": str(filled / "agentfare.db"), "exists": True, "mode": "0600", "writable": True, "schema": SCHEMA_VERSION,
                                  "sessions": 3, "last_stored": "2026-09-30T12:00:00Z", "reread_pending": False}

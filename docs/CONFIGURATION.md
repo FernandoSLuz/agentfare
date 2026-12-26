@@ -255,6 +255,7 @@ A key you delete gets its default. A bad value stops the command with an `error:
 | `router.run.default_tokens.light` | `{input: 30000, cache_read: 600000, cache_write: 25000, output: 7000}` | Token budget behind the cost estimate of a light task, until there are 5 past sessions of the same agent and tier. |
 | `router.run.default_tokens.medium` | `{input: 135000, cache_read: 8800000, cache_write: 130000, output: 65000}` | The same for a medium task. |
 | `router.run.default_tokens.heavy` | `{input: 770000, cache_read: 118000000, cache_write: 1500000, output: 480000}` | The same for a heavy task. |
+| `local` | `{providers: [local, ollama, lmstudio, llama-swap, vllm], reference_model: null, power_watts: null, kwh_usd: null, amortization_usd_per_hour: null}` | Settings for `agentfare local`: provider names counted as local, optional reference paid model, power draw, electricity rate and hourly hardware amortization. |
 | `agents.claude` | `{commands: [claude], model_flag: --model}` | Commands that count as Claude Code (matched by basename) and the flag that takes a model. |
 | `agents.codex` | `{commands: [codex], model_flag: --model}` | Commands that count as Codex CLI, and its model flag. |
 | `agents.gemini` | `{commands: [gemini], model_flag: --model}` | Commands that count as Gemini CLI, and its model flag. |

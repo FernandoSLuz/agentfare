@@ -70,9 +70,9 @@ def get_state(ctx: typer.Context) -> AppState:
 
 
 # Every command lives in its own module and registers itself here.
-from .commands import advise, config as config_cmd, demo, doctor, ingest, init, models, prices, report, run, sessions, summary  # noqa: E402
+from .commands import advise, config as config_cmd, demo, doctor, ingest, init, local as local_cmd, models, prices, report, run, sessions, summary  # noqa: E402
 
-for _mod in (init, ingest, config_cmd, summary, sessions, models, advise, run, report, prices, doctor, demo):
+for _mod in (init, ingest, config_cmd, summary, local_cmd, sessions, models, advise, run, report, prices, doctor, demo):
     _mod.register(app)
 
 

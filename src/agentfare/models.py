@@ -92,6 +92,8 @@ class SessionRecord:
     error_retries: int = 0  # tool calls that came back as an error (not ones the user or a permission rule refused)
     turns: int = 0  # model responses (API calls) after de-duplication
     prompts: int = 0  # user prompts (count only, no text)
+    providers: dict[str, str] = field(default_factory=dict)  # model id -> source provider label when logged
+    slot_durations_ms: dict[tuple[str, str], int] = field(default_factory=dict)  # (slot, model) -> summed response ms
 
     @property
     def key(self) -> str:
@@ -137,7 +139,7 @@ def bounded(rec: SessionRecord) -> SessionRecord:
     """``rec`` with its project, session id and model ids capped (``cap_name``), the same for every agent; ``rec`` itself
     when none of them is too long. The names come from the logs, so one of a hundred thousand characters is possible: nothing
     that stores or draws it should ever see it whole."""
-    names = {*rec.usage, *(model for _, model in rec.slots)}
+    names = {*rec.usage, *(model for _, model in rec.slots), *rec.providers, *rec.providers.values(), *(model for _, model in rec.slot_durations_ms)}
     if len(rec.project) <= MAX_NAME_CHARS and len(rec.session_id) <= MAX_NAME_CHARS and all(len(n) <= MAX_NAME_CHARS for n in names):
         return rec
     usage: dict[str, Usage] = {}
@@ -148,4 +150,17 @@ def bounded(rec: SessionRecord) -> SessionRecord:
     for (slot, model), u in rec.slots.items():
         key = (slot, cap_name(model))
         slots[key] = slots[key] + u if key in slots else u
-    return replace(rec, project=cap_name(rec.project), session_id=cap_name(rec.session_id), usage=usage, slots=slots)
+    providers = {cap_name(model): cap_name(prov) for model, prov in rec.providers.items()}
+    durations: dict[tuple[str, str], int] = {}
+    for (slot, model), ms in rec.slot_durations_ms.items():
+        key = (slot, cap_name(model))
+        durations[key] = durations.get(key, 0) + ms
+    return replace(
+        rec,
+        project=cap_name(rec.project),
+        session_id=cap_name(rec.session_id),
+        usage=usage,
+        slots=slots,
+        providers=providers,
+        slot_durations_ms=durations,
+    )
